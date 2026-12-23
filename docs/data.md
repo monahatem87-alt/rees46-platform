@@ -3,7 +3,7 @@
 | Source | Type | Link | Licence |
 | --- | --- | --- | --- |
 | REES46 eCommerce behavior data (multi-category store) | Batch, CSV per month | https://www.kaggle.com/datasets/mkechinov/ecommerce-behavior-data-from-multi-category-store | TODO: copy from the Kaggle page before submitting |
-| Frankfurter exchange rates | REST API | https://frankfurter.dev | TODO: check the site |
+| Frankfurter exchange rates | REST API, `GET /v2/rates?date=&base=USD&quotes=EUR,GBP` | https://frankfurter.dev | Open source, no API key, commercial use allowed, attribution appreciated (https://frankfurter.dev/license/) |
 | Live events | Kafka topic `rees46.events` | Replayed from the REES46 sample by the event producer (day 6) | n/a |
 
 ## Sampling (to stay under 2 GB and fit a laptop)

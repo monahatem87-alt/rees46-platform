@@ -22,6 +22,10 @@ ENV SPARK_HOME=/usr/local/lib/python3.11/site-packages/pyspark \
     PYTHONUNBUFFERED=1
 ENV PATH="${SPARK_HOME}/bin:${PATH}"
 
+# Runs as the same user id as Airflow (50000). Hadoop needs that user to have a
+# name, so create it; the entrypoint also adds one for any other id.
+RUN useradd -u 50000 -g 0 -m -s /bin/bash spark && chmod g+w /etc/passwd
+
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

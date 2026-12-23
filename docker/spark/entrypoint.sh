@@ -4,6 +4,11 @@ set -euo pipefail
 
 ROLE="${1:-master}"
 
+# Give the current user id a name if it has none (Hadoop refuses nameless users)
+if ! whoami > /dev/null 2>&1; then
+  echo "spark$(id -u):x:$(id -u):0::/tmp:/bin/bash" >> /etc/passwd
+fi
+
 case "$ROLE" in
   master)
     exec spark-class org.apache.spark.deploy.master.Master \

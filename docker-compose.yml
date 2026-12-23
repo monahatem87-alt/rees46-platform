@@ -19,6 +19,12 @@ x-spark: &spark
       SPARK_VERSION: ${SPARK_VERSION}
   image: rees46/spark:${SPARK_VERSION}
   init: true
+  # Same user as Airflow, so files written to ./data by the driver (Airflow)
+  # and by the executors (worker) can be moved and overwritten by both.
+  user: "${AIRFLOW_UID}:0"
+  environment:
+    # The container user has no /etc/passwd entry; Hadoop needs a user name
+    HADOOP_USER_NAME: hadoop
   volumes:
     - ./:/opt/project
   restart: unless-stopped
@@ -45,6 +51,12 @@ x-airflow: &airflow
     SPARK_MASTER_URL: spark://spark-master:7077
     SPARK_EXECUTOR_MEMORY: ${SPARK_EXECUTOR_MEMORY}
     SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY}
+    SPARK_CORES_MAX: ${SPARK_CORES_MAX}
+    REES46_SOURCE_FILE: ${REES46_SOURCE_FILE}
+    REES46_SAMPLE_MOD: ${REES46_SAMPLE_MOD}
+    FX_BASE: ${FX_BASE}
+    FX_QUOTES: ${FX_QUOTES}
+    FX_API_URL: ${FX_API_URL:-https://api.frankfurter.dev/v2/rates}
     HDFS_URL: hdfs://namenode:8020
     WEBHDFS_URL: http://namenode:9870/webhdfs/v1
     KAFKA_BOOTSTRAP: kafka:9092
@@ -82,7 +94,9 @@ services:
     volumes:
       - namenode:/hadoop/dfs/name
     healthcheck:
-      test: ["CMD-SHELL", "hdfs dfsadmin -safemode get | grep -q OFF"]
+      # "up and answering", not "out of safe mode": after a restart the NameNode
+      # waits in safe mode for the DataNode, which itself waits for this check.
+      test: ["CMD-SHELL", "hdfs dfsadmin -safemode get > /dev/null"]
       interval: 15s
       timeout: 10s
       retries: 20
@@ -107,6 +121,7 @@ services:
       - bash
       - -c
       - >
+        hdfs dfsadmin -safemode wait &&
         hdfs dfs -mkdir -p /data/rees46/raw /data/rees46/silver /data/rees46/quarantine
         /data/rees46/stream /data/rees46/checkpoints /data/rees46/tmp &&
         hdfs dfs -chmod -R 777 /data &&
@@ -114,6 +129,8 @@ services:
     depends_on:
       namenode:
         condition: service_healthy
+      datanode:
+        condition: service_started
 
   # ---------------- Processing: Spark standalone ----------------
   spark-master:
@@ -135,8 +152,10 @@ services:
     hostname: spark-worker
     command: ["worker"]
     environment:
+      HADOOP_USER_NAME: hadoop
       SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY}
       SPARK_WORKER_CORES: ${SPARK_WORKER_CORES}
+      SPARK_WORKER_DIR: /tmp/spark-work
     depends_on:
       spark-master:
         condition: service_healthy

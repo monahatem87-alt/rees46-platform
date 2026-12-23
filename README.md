@@ -6,8 +6,8 @@ lake, cleans them with Spark, models them as a star schema in SQL Server with
 dbt, and serves them to a Power BI dashboard. Airflow orchestrates every step,
 and a Kafka stream replays live events.
 
-> Status: **Day 1 of 9** — the full environment starts with one command and a
-> smoke-test DAG proves every service works together.
+> Status: **Day 2 of 9** — one-command environment (day 1) and daily raw
+> ingestion into HDFS with metrics and watermarks (day 2).
 
 ## The business problem
 
@@ -44,7 +44,7 @@ buying journey and what drives revenue. The pipeline answers three questions:
 | namenode, datanode | HDFS data lake | http://localhost:9870 |
 | spark-master, spark-worker | Spark 3.5 standalone cluster | http://localhost:8081 |
 | kafka | Kafka 3.9 in KRaft mode (no ZooKeeper) | localhost:29092 |
-| sqlserver | SQL Server 2022 Developer (the warehouse) | localhost,1433 (SSMS) |
+| sqlserver | SQL Server 2022 Developer (the warehouse) | `localhost,14330` in SSMS (SQL Server Authentication, user `dw_etl` or `sa`) |
 | airflow-webserver, airflow-scheduler, postgres | Airflow 2.11 (LocalExecutor) | http://localhost:8090 |
 | hive (optional profile) | HiveServer2 over the HDFS files | localhost:10000 |
 | *-init | one-shot setup: HDFS folders, Kafka topic, warehouse DB, Airflow user | — |
@@ -52,14 +52,16 @@ buying journey and what drives revenue. The pipeline answers three questions:
 ## Requirements
 
 - Docker Desktop with WSL 2 (Windows) or Docker Engine (Linux).
-- **Memory for Docker: at least 8 GB** (10 GB recommended). On Windows set it
-  in `%UserProfile%\.wslconfig`:
+- **Memory for Docker: 8 GB.** On a 16 GB laptop set it in
+  `%UserProfile%\.wslconfig` and close heavy programs (browsers, IDEs) while the stack runs:
   ```
   [wsl2]
-  memory=10GB
+  memory=8GB
+  processors=8
+  swap=4GB
   ```
   then run `wsl --shutdown` and restart Docker Desktop.
-- Free disk: about 15 GB (images about 6 GB, data sample about 3 GB, room for Parquet output).
+- Free disk: about 15 GB. Put the project folder (and the Kaggle download) on the drive with the most space; Docker images and the HDFS volume (about 8 GB together) stay on Docker's own disk.
 - Internet on the first build (Docker images, pip packages, Maven jars).
 
 ## Run it
@@ -96,6 +98,49 @@ docker exec -it hive beeline -u jdbc:hive2://localhost:10000/
 ```
 
 Stop: `docker compose down` (keeps data). Reset everything: `docker compose down -v`.
+
+## Day 2: load the data (one step at a time)
+
+Each step ends with one check. Do not start the next step until the check passes.
+
+**Step 1. Download the October file from Kaggle.**
+Open https://www.kaggle.com/datasets/mkechinov/ecommerce-behavior-data-from-multi-category-store,
+sign in, open the *Data* tab, select `2019-Oct.csv` and download it.
+*Check:* the zip finished downloading (it is a few GB).
+
+**Step 2. Unzip it into the project's `data\source` folder** (on D:, next to `docker-compose.yml`).
+*Check:* `data\source\2019-Oct.csv` exists (several GB).
+
+**Step 3. In Airflow, switch on and trigger `rees46_prepare_landing`.**
+It keeps about 25% of the users (`REES46_SAMPLE_MOD=4` in `.env`) and writes one file per day.
+It takes a few minutes.
+*Check:* both tasks are green, and `data\landing\rees46_events` has 31 folders, `event_date=2019-10-01` to `event_date=2019-10-31`.
+After this check you may delete `2019-Oct.csv` and its zip to free disk space.
+
+**Step 4. Switch on `rees46_daily_pipeline`.**
+Airflow runs it once per day of October 2019, one day after another (catchup).
+*Check:* 31 green runs. Each day is now in HDFS: http://localhost:9870 → *Utilities* → *Browse the file system* → `/data/rees46/raw/events`.
+
+**Step 5. Look at the numbers in SSMS** (server `localhost,14330`, user `dw_etl`):
+```sql
+SELECT * FROM rees46_dw.ops.pipeline_metrics ORDER BY run_id, stage;
+SELECT * FROM rees46_dw.ops.watermarks;
+```
+*Check:* one `ingest_events` and one `ingest_fx` row per day, and the `raw_events` watermark is `2019-10-31`.
+Write the total row count in `docs/data.md`.
+
+### How the ingestion works
+
+| Piece | What it does |
+| --- | --- |
+| `jobs/prepare_landing.py` (Spark, once) | Reads the monthly CSV with an explicit schema, keeps users where `xxhash64(user_id) mod 4 = 0` (all their events), writes one gzip CSV per day to the landing zone |
+| `jobs/ingest/events.py` | Copies one day's landing file to `hdfs:///data/rees46/raw/events/event_date=<day>/` unchanged. A rerun replaces the day, so nothing is duplicated |
+| `jobs/ingest/fx.py` | Calls the Frankfurter API for that day (timeout, 3 retries with backoff) and stores the answer as received in `raw/fx/rate_date=<day>/rates.json` |
+| `airflow/dags/common/metrics.py` | Writes time, rows and status of every step to `ops.pipeline_metrics`, also on failure |
+| `ops.watermarks` | Last loaded day per source (never moves backwards) |
+| `sql/hive/01_raw_tables.sql` | Optional Hive table over the raw files |
+
+Unit tests: `docker compose exec spark-master python -m pytest -q`
 
 ## Memory budget
 
@@ -160,7 +205,7 @@ data/                  local downloads (git-ignored)
 | Day | Goal |
 | --- | --- |
 | 1 | One-command environment ✅ |
-| 2 | Ingestion: REES46 sample + Frankfurter API to HDFS raw |
+| 2 | Ingestion: REES46 sample + Frankfurter API to HDFS raw ✅ |
 | 3 | Silver: cleaning, quarantine, schema evolution, unit tests |
 | 4 | Warehouse: incremental load to SQL Server, dbt star schema + tests, ERD |
 | 5 | Airflow pipeline DAG, Telegram alerts, JSON logs, metrics table |

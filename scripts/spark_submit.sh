@@ -15,7 +15,7 @@ exec spark-submit \
   --conf "spark.driver.memory=${SPARK_DRIVER_MEMORY:-1g}" \
   --conf "spark.executor.memory=${SPARK_EXECUTOR_MEMORY:-1g}" \
   --conf "spark.executor.cores=1" \
-  --conf "spark.cores.max=2" \
+  --conf "spark.cores.max=${SPARK_CORES_MAX:-2}" \
   --conf "spark.hadoop.fs.defaultFS=${HDFS_URL:-hdfs://namenode:8020}" \
   --conf "spark.hadoop.dfs.client.use.datanode.hostname=true" \
   --py-files "$JOBS_ZIP" \

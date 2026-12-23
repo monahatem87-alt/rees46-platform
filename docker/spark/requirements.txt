@@ -1,3 +1,5 @@
 # Python packages the Spark executors need
 pandas==2.2.3
 pyarrow==18.1.0
+pytest==8.3.4
+requests==2.32.3
