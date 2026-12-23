@@ -2,7 +2,10 @@
 
 catchup=True replays every day from start_date to end_date in order
 (max_active_runs=1), so each run loads only its own day: incremental by design.
-Day 2: raw ingestion. Day 3: silver (Spark). Next: warehouse and dbt.
+Day 2: raw ingestion. Day 3: silver (Spark). Day 4: SQL Server staging + dbt gold.
+
+  start -> [ingest_events, ingest_fx] -> raw_done -> raw_to_silver
+        -> silver_to_warehouse -> dbt_build (seed, models, tests for the day)
 """
 from datetime import datetime, timedelta
 
@@ -61,4 +64,20 @@ with DAG(
         ),
     )
 
-    start >> [ingest_events, ingest_fx] >> raw_done >> raw_to_silver
+    silver_to_warehouse = BashOperator(
+        task_id="silver_to_warehouse",
+        bash_command=(
+            "bash /opt/project/scripts/spark_submit.sh jobs/silver_to_warehouse.py "
+            "--date {{ ds }} --run-id '{{ run_id }}'"
+        ),
+    )
+    # dbt build = seeds + models + tests in dependency order. A failing test
+    # (severity error) fails this task, so bad data never reaches the dashboard silently.
+    dbt_build = BashOperator(
+        task_id="dbt_build",
+        bash_command=(
+            "cd $DBT_PROJECT_DIR && $DBT_BIN build --vars '{run_date: \"{{ ds }}\"}'"
+        ),
+    )
+
+    start >> [ingest_events, ingest_fx] >> raw_done >> raw_to_silver >> silver_to_warehouse >> dbt_build

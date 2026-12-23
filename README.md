@@ -6,9 +6,10 @@ lake, cleans them with Spark, models them as a star schema in SQL Server with
 dbt, and serves them to a Power BI dashboard. Airflow orchestrates every step,
 and a Kafka stream replays live events.
 
-> Status: **Day 3 of 9** — one-command environment (day 1), daily raw
-> ingestion into HDFS with metrics and watermarks (day 2), and the silver
-> layer with quality rules, quarantine and schema evolution (day 3).
+> Status: **Day 4 of 9** — one-command environment (day 1), daily raw
+> ingestion into HDFS with metrics and watermarks (day 2), the silver layer
+> with quality rules, quarantine and schema evolution (day 3), and the SQL
+> Server warehouse with a dbt star schema and 50 data tests (day 4).
 
 ## The business problem
 
@@ -200,8 +201,56 @@ docker exec -i hive beeline -u jdbc:hive2://localhost:10000/ -f /dev/stdin < sql
 A rerun of a day replaces that day in silver, in the HDFS quarantine and in
 `quarantine.events_rejected`, so nothing is ever counted twice.
 
-Unit tests (30 tests, including one per quality rule and the schema-evolution case):
+Unit tests (31 tests, including one per quality rule, the schema-evolution case and the event key):
 `docker compose exec spark-master python -m pytest -q`
+
+## Day 4: the warehouse and the star schema (one step at a time)
+
+The daily DAG now ends with two more tasks: `silver_to_warehouse` (Spark loads
+the day into SQL Server `staging`) and `dbt_build` (dbt builds the `gold` star
+schema and runs every data test). The diagram is in [docs/erd.md](docs/erd.md).
+Each step ends with one check.
+
+**Step 1. Put the day 4 files in the project folder** (keep your `.env`), then start the stack:
+```
+docker compose up -d
+```
+No new image is needed. The SQL Server init script adds `staging.events` and `staging.fx_rates`.
+*Check:* `docker compose ps -a` shows `sqlserver-init` as `Exited (0)`.
+
+**Step 2. Rerun October with the new tasks.** The DAG may be paused or half-way; this works in both cases:
+```
+docker compose exec airflow-scheduler airflow tasks clear rees46_daily_pipeline -s 2019-10-01 -e 2019-10-31 -y
+```
+Then make sure the DAG is switched on in Airflow. Each day takes about 2 minutes (about 1 hour for October).
+You can stop the computer in the middle: after `docker compose up -d` Airflow carries on where it stopped.
+*Check:* in the *Grid* view, every day has 7 green tasks, the last one `dbt_build`.
+
+**Step 3. Look at the star schema in SSMS** (server `localhost,14330`, user `dw_etl`):
+```sql
+SELECT COUNT_BIG(*) AS events FROM rees46_dw.gold.fct_events;
+SELECT TOP 10 * FROM rees46_dw.gold.agg_daily_category_funnel ORDER BY revenue_usd DESC;
+```
+*Check:* the first number is above 1,000,000 and equals the sum of `rows_out` of `silver_events` in `ops.pipeline_metrics`.
+Write it in `docs/data.md` (row *Gold (SQL Server fact)*).
+
+**Step 4 (optional). Draw the diagram in SSMS:** *rees46_dw → Database Diagrams → New Database Diagram*, add the `gold` tables.
+*Check:* you can see `fct_events` in the middle with the dimensions around it.
+
+### How the warehouse is built
+
+| Piece | What it does |
+| --- | --- |
+| `jobs/silver_to_warehouse.py` (Spark) | Reads only the run's day from silver, adds `event_id` (a hash of the event's columns), deletes that day from `staging.events`, then appends it with JDBC bulk copy. Checks the row count afterwards. Same for `staging.fx_rates` |
+| `dbt/models/staging` | Views over the staging tables, with the names the gold layer uses |
+| `dbt/models/gold` | `fct_events` (incremental: only the run's day is deleted and inserted again), `fct_sessions`, `agg_daily_category_funnel`, and the dimensions `dim_date`, `dim_product`, `dim_user`. `dim_event_type` is a seed (CSV) |
+| Currency | `price_eur` and `price_gbp` use the ECB rate of the same day from the Frankfurter data |
+| dbt tests (50) | `unique` and `not_null` on every key; `relationships` from the fact to each dimension (referential integrity); `accepted_values`; a custom `value_between` test for ranges (prices, rates, durations); two singular tests: staging and fact have the same rows per day, and no day has more purchases than views |
+| Failed test rows | Kept in schema `dq_failures`, one table per test, so you can see exactly which rows broke a rule |
+| `ops.watermarks` | `warehouse_events` = last day loaded into SQL Server |
+
+Run dbt by hand (all days, then tests):
+`docker compose exec airflow-scheduler bash -c 'cd $DBT_PROJECT_DIR && $DBT_BIN build'`
 
 ## Memory budget
 
@@ -239,6 +288,10 @@ All limits live in `.env`. On a machine with less memory, lower
 | Quarantine instead of drop | Bad rows stay visible and countable with a reason; the error rate becomes a metric | Drop bad rows, fail the whole day |
 | Unknown columns kept in `_extra` | A new column in the source never breaks the pipeline and is never lost; it can be promoted to a real column later | Fail on schema change, drop unknown columns |
 | Silver as Parquet partitioned by day | Columnar and typed, and a day can be replaced on rerun (idempotent) | Delta Lake (needs extra jars; may come with the streaming day) |
+| Star schema with one event-level fact | The dashboard questions are about funnel steps, categories and time, all of which are attributes of a single event | One wide table, snowflake (separate category dimension) |
+| Incremental fact by day (delete + insert) | Each Airflow run only touches its own day, and a rerun gives the same result | Full rebuild each run (slow at 10M rows), MERGE |
+| Dimensions rebuilt each run, SCD type 1 | Small tables; the dashboard needs current brand/category | SCD type 2 with dbt snapshots |
+| Own `value_between` test instead of dbt packages | `dbt deps` would need internet in the container; one small macro is enough | dbt_utils / dbt_expectations, Great Expectations |
 | All secrets in `.env` | Never hardcoded; `.env` is git-ignored | Azure Key Vault (planned extra) |
 
 ## Project structure
@@ -249,7 +302,8 @@ airflow/dags/common/   shared DAG code (Telegram alert callback)
 jobs/                  Spark jobs; jobs/common = session, JDBC, HDFS, logging helpers;
                        jobs/ingest = raw ingestion; jobs/silver = cleaning rules (unit-tested)
 sql/hive/              optional Hive tables over raw and silver
-dbt/                   dbt project (profiles read credentials from env)
+dbt/                   dbt project: staging views, gold star schema, seeds, tests (credentials from env)
+docs/erd.md            star schema diagram (Mermaid) and grain of each table
 docker/                Dockerfiles, Hadoop config, SQL Server init script
 scripts/spark_submit.sh   submits a job from Airflow to the Spark cluster
 docs/data.md           sources, licences and sampling method
@@ -265,6 +319,7 @@ data/                  local downloads (git-ignored)
 | A Spark task hangs on "Initial job has not accepted any resources" | The worker has less memory than `SPARK_EXECUTOR_MEMORY`. Keep `SPARK_WORKER_MEMORY` ≥ executor memory. |
 | Airflow login fails | The user is created only on the first start. Reset with `docker compose down -v` or create one: `docker compose exec airflow-webserver airflow users create ...` |
 | `raw_to_silver` fails with `Silver events for ... are empty` | That day has no raw file in HDFS. Check that `ingest_events` succeeded for the same day. |
+| `dbt_build` fails | Open the task log: the failing test is named there. Its bad rows are in `rees46_dw.dq_failures.<test name>`. |
 | Port already in use | Change the port in `.env` (for example `AIRFLOW_PORT=8091`). |
 
 ## Roadmap
@@ -274,7 +329,7 @@ data/                  local downloads (git-ignored)
 | 1 | One-command environment ✅ |
 | 2 | Ingestion: REES46 sample + Frankfurter API to HDFS raw ✅ |
 | 3 | Silver: cleaning, quarantine, schema evolution, unit tests ✅ |
-| 4 | Warehouse: incremental load to SQL Server, dbt star schema + tests, ERD |
+| 4 | Warehouse: incremental load to SQL Server, dbt star schema + tests, ERD ✅ |
 | 5 | Airflow pipeline DAG, Telegram alerts, JSON logs, metrics table |
 | 6 | Streaming: Kafka producer + Spark Structured Streaming |
 | 7 | Power BI dashboard, dbt docs lineage, performance before/after |

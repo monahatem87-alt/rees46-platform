@@ -126,3 +126,12 @@ def test_parse_fx_time_series_shape():
 def test_parse_fx_unknown_shape():
     with pytest.raises(ValueError):
         T.parse_fx_record({"requested_date": "2019-10-01", "response": {"oops": 1}})
+
+
+# ------------------------------------------------------------ warehouse key
+def test_add_event_id_is_stable_and_distinct(spark):
+    df = silver(spark, [raw_row(), raw_row(event_type="cart"), raw_row(price="5")])
+    ids = [r["event_id"] for r in T.add_event_id(df).collect()]
+    again = [r["event_id"] for r in T.add_event_id(df).collect()]
+    assert ids == again
+    assert len(set(ids)) == 3

@@ -1,0 +1,4 @@
+event_type,funnel_step,event_label
+view,1,Product page viewed
+cart,2,Added to cart
+purchase,3,Purchased

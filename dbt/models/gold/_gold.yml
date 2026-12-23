@@ -1,0 +1,87 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: Calendar dimension (one row per day with events)
+    columns:
+      - name: date_key
+        description: yyyymmdd as an integer
+        data_tests: [unique, not_null]
+      - name: day_of_week
+        data_tests:
+          - value_between: {arguments: {min_value: 1, max_value: 7}}
+
+  - name: dim_product
+    description: Products with their latest brand, category and price (SCD type 1)
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: category_l1
+        data_tests: [not_null]
+      - name: latest_price_usd
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 100000}}
+
+  - name: dim_user
+    description: Sampled users with first/last activity and whether they ever bought
+    columns:
+      - name: user_id
+        data_tests: [unique, not_null]
+      - name: is_buyer
+        data_tests:
+          - accepted_values: {arguments: {values: [0, 1], quote: false}}
+
+  - name: fct_events
+    description: "Fact table, grain = one event. Incremental: one day per Airflow run."
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: date_key
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_product'), field: product_id}}
+      - name: user_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_user'), field: user_id}}
+      - name: event_type
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_event_type'), field: event_type}}
+      - name: price_usd
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 0, max_value: 100000}}
+      - name: price_eur
+        description: Null only if the exchange rate for that day is missing
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+
+  - name: fct_sessions
+    description: One row per session with funnel flags and revenue
+    columns:
+      - name: user_session
+        data_tests: [unique, not_null]
+      - name: duration_sec
+        data_tests:
+          - value_between: {arguments: {min_value: 0}}
+      - name: converted
+        data_tests:
+          - accepted_values: {arguments: {values: [0, 1], quote: false}}
+
+  - name: agg_daily_category_funnel
+    description: Daily funnel per top-level category (dashboard table)
+    columns:
+      - name: date_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+      - name: view_to_purchase_rate
+        description: Can pass 1 only if a category has purchases without views that day, so this is a warning
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+              config: {severity: warn}

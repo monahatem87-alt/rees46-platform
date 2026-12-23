@@ -1,0 +1,11 @@
+version: 2
+seeds:
+  - name: dim_event_type
+    description: Funnel steps. Small and fixed, so it is a seed (CSV in git) instead of a model.
+    config:
+      column_types: {event_type: varchar(10), funnel_step: tinyint, event_label: varchar(50)}
+    columns:
+      - name: event_type
+        data_tests: [unique, not_null]
+      - name: funnel_step
+        data_tests: [unique, not_null]

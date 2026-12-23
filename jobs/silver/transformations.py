@@ -96,6 +96,13 @@ def drop_duplicates(df: DataFrame) -> DataFrame:
     return df.dropDuplicates(DEDUP_KEYS)
 
 
+def add_event_id(df: DataFrame) -> DataFrame:
+    """Stable 64-bit key of a silver event: hash of the de-duplication columns.
+    The same event always gets the same id, so reloads keep keys stable."""
+    keys = ["event_ts" if c == "event_time" else c for c in DEDUP_KEYS]
+    return df.withColumn("event_id", F.xxhash64(*[F.col(c).cast("string") for c in keys]))
+
+
 def silver_columns(df: DataFrame) -> DataFrame:
     return df.select(
         "event_ts", "event_type", "product_id", "category_id", "category_code",

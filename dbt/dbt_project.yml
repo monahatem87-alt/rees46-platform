@@ -4,10 +4,16 @@ config-version: 2
 profile: rees46
 
 model-paths: ["models"]
+seed-paths: ["seeds"]
 test-paths: ["tests"]
 macro-paths: ["macros"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
+
+# The day being loaded. Airflow passes --vars '{run_date: 2019-10-05}'.
+# Without it (manual full build) incremental models load every day in staging.
+vars:
+  run_date: null
 
 models:
   rees46:
@@ -17,3 +23,13 @@ models:
     gold:
       +schema: gold
       +materialized: table
+
+seeds:
+  rees46:
+    +schema: gold
+
+data_tests:
+  rees46:
+    # Rows that fail a test are kept in schema dq_failures (one table per test) for inspection
+    +store_failures: true
+    +schema: dq_failures
