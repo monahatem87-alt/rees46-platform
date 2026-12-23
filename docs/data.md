@@ -1,0 +1,28 @@
+# Data sources
+
+| Source | Type | Link | Licence |
+| --- | --- | --- | --- |
+| REES46 eCommerce behavior data (multi-category store) | Batch, CSV per month | https://www.kaggle.com/datasets/mkechinov/ecommerce-behavior-data-from-multi-category-store | TODO: copy from the Kaggle page before submitting |
+| Frankfurter exchange rates | REST API | https://frankfurter.dev | TODO: check the site |
+| Live events | Kafka topic `rees46.events` | Replayed from the REES46 sample by the event producer (day 6) | n/a |
+
+## Sampling (to stay under 2 GB and fit a laptop)
+
+- Month: October 2019 only (`2019-Oct.csv`, about 42.4 million events).
+- Users: keep about 25% of users, with **all** their events:
+  `abs(hash(user_id)) % 4 == 0`.
+- Why by user and not by event: sampling events (for example 20% of views)
+  breaks the view -> cart -> purchase funnel and makes conversion rates wrong.
+  Sampling whole users keeps every user's journey complete.
+- Expected size: about 10 million rows, about 1.3 GB (to be measured on day 2
+  and written here).
+- If the laptop struggles: use `% 10 == 0` (about 10% of users, about 4 million rows).
+
+## Measured numbers (fill in on day 2)
+
+| Layer | Rows | Size |
+| --- | --- | --- |
+| Raw sample | | |
+| Silver | | |
+| Quarantine | | |
+| Gold (SQL Server fact) | | |

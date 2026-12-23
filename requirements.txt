@@ -1,0 +1,11 @@
+# Local development and tests (the containers install their own copies).
+# Python 3.11 is recommended to match the containers.
+pyspark==3.5.10
+pandas==2.2.3
+pyarrow==18.1.0
+pytest==8.3.4
+confluent-kafka==2.6.1
+requests==2.32.3
+pyodbc==5.2.0
+dbt-sqlserver[pyodbc]==1.12.3
+ruff==0.8.4

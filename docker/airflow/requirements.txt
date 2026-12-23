@@ -1,0 +1,8 @@
+# Extra Python packages for Airflow tasks (installed with Airflow's constraints)
+apache-airflow-providers-odbc
+apache-airflow-providers-apache-kafka
+confluent-kafka
+pyodbc
+requests
+pandas
+pyarrow

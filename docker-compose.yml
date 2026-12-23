@@ -1,0 +1,326 @@
+# REES46 Data Platform: the whole stack with one command
+#   cp .env.example .env      (once, then edit the passwords)
+#   docker compose up -d --build
+# Optional Hive (HiveServer2 over the HDFS files):
+#   docker compose --profile hive up -d
+
+x-hadoop: &hadoop
+  image: ${HADOOP_IMAGE}
+  env_file: ./docker/hadoop/hadoop.env
+  user: root
+  environment:
+    HADOOP_HEAPSIZE_MAX: ${HDFS_HEAPSIZE_MB}m
+  restart: unless-stopped
+
+x-spark: &spark
+  build:
+    context: ./docker/spark
+    args:
+      SPARK_VERSION: ${SPARK_VERSION}
+  image: rees46/spark:${SPARK_VERSION}
+  init: true
+  volumes:
+    - ./:/opt/project
+  restart: unless-stopped
+
+x-airflow: &airflow
+  build:
+    context: ./docker
+    dockerfile: airflow/Dockerfile
+    args:
+      AIRFLOW_IMAGE: ${AIRFLOW_IMAGE}
+      SPARK_VERSION: ${SPARK_VERSION}
+  image: rees46/airflow:${SPARK_VERSION}
+  user: "${AIRFLOW_UID}:0"
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
+    AIRFLOW__CORE__PARALLELISM: "4"
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
+    AIRFLOW__WEBSERVER__WORKERS: "2"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD}@postgres/airflow
+    # Settings the pipeline code reads (no secrets in the code)
+    SPARK_MASTER_URL: spark://spark-master:7077
+    SPARK_EXECUTOR_MEMORY: ${SPARK_EXECUTOR_MEMORY}
+    SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY}
+    HDFS_URL: hdfs://namenode:8020
+    WEBHDFS_URL: http://namenode:9870/webhdfs/v1
+    KAFKA_BOOTSTRAP: kafka:9092
+    DW_HOST: sqlserver
+    DW_PORT: "1433"
+    DW_DATABASE: ${DW_DATABASE}
+    DW_USER: ${DW_USER}
+    DW_PASSWORD: ${DW_PASSWORD}
+    TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+    TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
+    DBT_PROFILES_DIR: /opt/project/dbt
+    DBT_PROJECT_DIR: /opt/project/dbt
+    DBT_LOG_PATH: /tmp/dbt-logs
+    DBT_TARGET_PATH: /tmp/dbt-target
+  volumes:
+    - ./:/opt/project
+    - ./airflow/dags:/opt/airflow/dags
+    - ./airflow/logs:/opt/airflow/logs
+    - ./airflow/plugins:/opt/airflow/plugins
+  restart: unless-stopped
+
+services:
+  # ---------------- Storage: HDFS (data lake) ----------------
+  namenode:
+    <<: *hadoop
+    container_name: namenode
+    hostname: namenode
+    # Format HDFS only on the very first start, then run the NameNode
+    command:
+      - bash
+      - -c
+      - "[ -f /hadoop/dfs/name/current/VERSION ] || hdfs namenode -format -nonInteractive; exec hdfs namenode"
+    ports:
+      - "${HDFS_UI_PORT}:9870"
+    volumes:
+      - namenode:/hadoop/dfs/name
+    healthcheck:
+      test: ["CMD-SHELL", "hdfs dfsadmin -safemode get | grep -q OFF"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+
+  datanode:
+    <<: *hadoop
+    container_name: datanode
+    hostname: datanode
+    command: ["hdfs", "datanode"]
+    volumes:
+      - datanode:/hadoop/dfs/data
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  hdfs-init:
+    <<: *hadoop
+    container_name: hdfs-init
+    restart: "no"
+    command:
+      - bash
+      - -c
+      - >
+        hdfs dfs -mkdir -p /data/rees46/raw /data/rees46/silver /data/rees46/quarantine
+        /data/rees46/stream /data/rees46/checkpoints /data/rees46/tmp &&
+        hdfs dfs -chmod -R 777 /data &&
+        echo 'HDFS folders ready'
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  # ---------------- Processing: Spark standalone ----------------
+  spark-master:
+    <<: *spark
+    container_name: spark-master
+    hostname: spark-master
+    command: ["master"]
+    ports:
+      - "${SPARK_UI_PORT}:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080', timeout=5)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  spark-worker:
+    <<: *spark
+    container_name: spark-worker
+    hostname: spark-worker
+    command: ["worker"]
+    environment:
+      SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY}
+      SPARK_WORKER_CORES: ${SPARK_WORKER_CORES}
+    depends_on:
+      spark-master:
+        condition: service_healthy
+
+  # ---------------- Streaming: Kafka (KRaft, no ZooKeeper) ----------------
+  kafka:
+    image: ${KAFKA_IMAGE}
+    container_name: kafka
+    hostname: kafka
+    ports:
+      - "${KAFKA_PORT}:29092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_PORT}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_RETENTION_HOURS: 72
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP_OPTS}
+    volumes:
+      - kafka:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  kafka-init:
+    image: ${KAFKA_IMAGE}
+    container_name: kafka-init
+    restart: "no"
+    command:
+      - bash
+      - -c
+      - >
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists
+        --topic rees46.events --partitions 3 --replication-factor 1 &&
+        echo 'Kafka topic ready'
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  # ---------------- Warehouse: SQL Server Developer ----------------
+  sqlserver:
+    image: ${SQLSERVER_IMAGE}
+    container_name: sqlserver
+    hostname: sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      MSSQL_MEMORY_LIMIT_MB: ${SQLSERVER_MEMORY_LIMIT_MB}
+    ports:
+      - "${SQLSERVER_PORT}:1433"
+    volumes:
+      - sqlserver:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b > /dev/null"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  sqlserver-init:
+    image: ${SQLSERVER_IMAGE}
+    container_name: sqlserver-init
+    restart: "no"
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    volumes:
+      - ./docker/sqlserver/init.sql:/init/init.sql:ro
+    command:
+      - bash
+      - -c
+      - >
+        /opt/mssql-tools18/bin/sqlcmd -C -b -S sqlserver -U sa -P "$$MSSQL_SA_PASSWORD"
+        -v DW_DATABASE="${DW_DATABASE}" DW_USER="${DW_USER}" DW_PASSWORD="${DW_PASSWORD}"
+        -i /init/init.sql
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  # ---------------- Orchestration: Airflow ----------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: airflow-postgres
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      retries: 10
+    restart: unless-stopped
+
+  airflow-init:
+    <<: *airflow
+    container_name: airflow-init
+    restart: "no"
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - >
+        airflow db migrate &&
+        (airflow users create --role Admin --username "${AIRFLOW_ADMIN_USER}"
+        --password "${AIRFLOW_ADMIN_PASSWORD}" --email admin@example.com
+        --firstname Admin --lastname User || true) &&
+        echo 'Airflow ready'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  airflow-webserver:
+    <<: *airflow
+    container_name: airflow-webserver
+    command: webserver
+    ports:
+      - "${AIRFLOW_PORT}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/health > /dev/null"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow
+    container_name: airflow-scheduler
+    # Spark executors connect back to the driver by this name
+    hostname: airflow-scheduler
+    command: scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      hdfs-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+      sqlserver-init:
+        condition: service_completed_successfully
+      spark-worker:
+        condition: service_started
+      datanode:
+        condition: service_started
+
+  # ---------------- Optional: Hive (profile "hive") ----------------
+  hive:
+    image: apache/hive:4.0.1
+    container_name: hive
+    hostname: hive
+    profiles: ["hive"]
+    environment:
+      SERVICE_NAME: hiveserver2
+      HADOOP_HEAPSIZE: "1024"
+    ports:
+      - "${HIVE_PORT}:10000"
+      - "10002:10002"
+    volumes:
+      - ./docker/hive/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - hive:/opt/hive/data
+    depends_on:
+      hdfs-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  namenode:
+  datanode:
+  kafka:
+  sqlserver:
+  airflow-db:
+  hive:
