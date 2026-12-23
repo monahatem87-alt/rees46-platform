@@ -49,5 +49,25 @@ CREATE TABLE ops.watermarks (
 );
 GO
 
+-- Day 3: rows that failed the silver rules (one copy also kept as Parquet on HDFS)
+IF OBJECT_ID(N'quarantine.events_rejected') IS NULL
+CREATE TABLE quarantine.events_rejected (
+    event_date     DATE           NOT NULL,
+    reject_reason  NVARCHAR(50)   NOT NULL,
+    event_time     NVARCHAR(100)  NULL,
+    event_type     NVARCHAR(100)  NULL,
+    product_id     NVARCHAR(100)  NULL,
+    user_id        NVARCHAR(100)  NULL,
+    price          NVARCHAR(100)  NULL,
+    user_session   NVARCHAR(100)  NULL,
+    _extra         NVARCHAR(MAX)  NULL,
+    quarantined_at DATETIME2      NOT NULL
+);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_events_rejected_date')
+CREATE INDEX ix_events_rejected_date ON quarantine.events_rejected (event_date, reject_reason);
+GO
+
 PRINT 'Warehouse ready';
 GO

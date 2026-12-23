@@ -18,11 +18,12 @@
   and written here).
 - If the laptop struggles: use `% 10 == 0` (about 10% of users, about 4 million rows).
 
-## Measured numbers (fill in on day 2)
+## Measured numbers (fill in on days 2 and 3)
 
 | Layer | Rows | Size |
 | --- | --- | --- |
 | Raw sample | | |
 | Silver | | |
 | Quarantine | | |
+| Duplicates removed | | |
 | Gold (SQL Server fact) | | |

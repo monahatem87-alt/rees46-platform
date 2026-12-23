@@ -6,8 +6,9 @@ lake, cleans them with Spark, models them as a star schema in SQL Server with
 dbt, and serves them to a Power BI dashboard. Airflow orchestrates every step,
 and a Kafka stream replays live events.
 
-> Status: **Day 2 of 9** — one-command environment (day 1) and daily raw
-> ingestion into HDFS with metrics and watermarks (day 2).
+> Status: **Day 3 of 9** — one-command environment (day 1), daily raw
+> ingestion into HDFS with metrics and watermarks (day 2), and the silver
+> layer with quality rules, quarantine and schema evolution (day 3).
 
 ## The business problem
 
@@ -142,6 +143,66 @@ Write the total row count in `docs/data.md`.
 
 Unit tests: `docker compose exec spark-master python -m pytest -q`
 
+## Day 3: the silver layer (one step at a time)
+
+The daily DAG now has a fourth task, `raw_to_silver`. It cleans each day and
+puts every bad row aside with the reason, instead of dropping it silently.
+Each step ends with one check.
+
+**Step 1. Put the day 3 files in the project folder** (keep your `.env`), then start the stack:
+```
+docker compose up -d
+```
+No new image is needed. The SQL Server init script runs again and adds the table `quarantine.events_rejected`.
+*Check:* `docker compose ps -a` shows `sqlserver-init` as `Exited (0)`.
+
+**Step 2. Run the silver task for every day.**
+- If `rees46_daily_pipeline` has never run: switch it on in Airflow.
+- If it already ran with the day 2 files: run this once, so Airflow reruns all October days with the new task (raw ingestion is repeated too, which is safe):
+```
+docker compose exec airflow-scheduler airflow tasks clear rees46_daily_pipeline -s 2019-10-01 -e 2019-10-31 -y
+```
+*Check:* in the DAG's *Grid* view, every day has 4 green tasks, the last one `raw_to_silver`.
+
+**Step 3. Look at the quality numbers in SSMS:**
+```sql
+SELECT run_id, stage, rows_in, rows_out, rows_rejected, duration_sec
+FROM rees46_dw.ops.pipeline_metrics WHERE stage = 'silver_events' ORDER BY run_id;
+
+SELECT reject_reason, COUNT(*) AS rows_rejected
+FROM rees46_dw.quarantine.events_rejected GROUP BY reject_reason;
+```
+*Check:* 31 rows in the first result, and `rows_out` is close to `rows_in` for every day.
+`rows_in - rows_out - rows_rejected` is the number of exact duplicates that were removed.
+Write the totals in `docs/data.md`.
+
+**Step 4 (optional). Query silver from Hive:**
+```
+docker compose --profile hive up -d hive
+docker exec -i hive beeline -u jdbc:hive2://localhost:10000/ -f /dev/stdin < sql/hive/02_silver_tables.sql
+```
+*Check:* a views/carts/purchases table per day. Stop Hive afterwards: `docker compose stop hive`.
+
+### What the silver job does (`jobs/raw_to_silver.py`)
+
+| Step | Rule |
+| --- | --- |
+| Schema alignment | Column names are trimmed and lower-cased. A missing column is added as null. A new, unknown column is not dropped: it is kept as JSON in `_extra`, and the change is logged as `schema change detected` |
+| Types | `event_time` (`2019-10-01 00:00:00 UTC`) becomes timestamp `event_ts`; ids become bigint; price becomes double, rounded to 2 places |
+| Clean values | Text is trimmed and lower-cased; empty `brand` / `category_code` become `unknown`; `category_code` is split into `category_l1..l3` |
+| Quality rules (first broken rule wins) | `bad_event_time`, `wrong_day` (event not on the run's day), `bad_event_type` (not view/cart/purchase), `missing_product_id`, `missing_user_id`, `missing_price`, `negative_price`, `zero_price_purchase` |
+| Quarantine | Rejected rows keep their original values plus `reject_reason`: Parquet in `hdfs:///data/rees46/quarantine/events/` and the table `quarantine.events_rejected` |
+| Duplicates | Exact repeats (same time, type, product, user, session, price) are removed |
+| Output | Parquet in `hdfs:///data/rees46/silver/events/event_date=<day>/`, one partition per day |
+| Exchange rates | The raw JSON becomes rows `(rate_date, effective_date, base, quote, rate)` in `silver/fx_rates/`. On weekends the ECB publishes nothing, so `effective_date` is the last working day |
+| Metrics | `silver_events` and `silver_fx` rows in `ops.pipeline_metrics`. The task fails if a day ends with 0 valid rows |
+
+A rerun of a day replaces that day in silver, in the HDFS quarantine and in
+`quarantine.events_rejected`, so nothing is ever counted twice.
+
+Unit tests (30 tests, including one per quality rule and the schema-evolution case):
+`docker compose exec spark-master python -m pytest -q`
+
 ## Memory budget
 
 Measured on the test machine with everything idle (Hive off):
@@ -175,14 +236,19 @@ All limits live in `.env`. On a machine with less memory, lower
 | Airflow 2.11 | Same Airflow line as the course; lighter than Airflow 3 (fewer containers) | Prefect, Dagster, Airflow 3 |
 | Airflow is the Spark driver | Airflow runs `spark-submit` in client mode, so no SSH setup is needed | SSH into a Spark node (course setup) |
 | Hive optional | Not needed by the warehouse path; on demand for ad-hoc SQL over the lake | Always on |
+| Quarantine instead of drop | Bad rows stay visible and countable with a reason; the error rate becomes a metric | Drop bad rows, fail the whole day |
+| Unknown columns kept in `_extra` | A new column in the source never breaks the pipeline and is never lost; it can be promoted to a real column later | Fail on schema change, drop unknown columns |
+| Silver as Parquet partitioned by day | Columnar and typed, and a day can be replaced on rerun (idempotent) | Delta Lake (needs extra jars; may come with the streaming day) |
 | All secrets in `.env` | Never hardcoded; `.env` is git-ignored | Azure Key Vault (planned extra) |
 
 ## Project structure
 
 ```
-airflow/dags/          DAGs (platform_smoke_test now; the pipeline DAGs next)
+airflow/dags/          DAGs: platform_smoke_test, rees46_prepare_landing, rees46_daily_pipeline
 airflow/dags/common/   shared DAG code (Telegram alert callback)
-jobs/                  Spark jobs; jobs/common has the session, JDBC and JSON logging helpers
+jobs/                  Spark jobs; jobs/common = session, JDBC, HDFS, logging helpers;
+                       jobs/ingest = raw ingestion; jobs/silver = cleaning rules (unit-tested)
+sql/hive/              optional Hive tables over raw and silver
 dbt/                   dbt project (profiles read credentials from env)
 docker/                Dockerfiles, Hadoop config, SQL Server init script
 scripts/spark_submit.sh   submits a job from Airflow to the Spark cluster
@@ -198,6 +264,7 @@ data/                  local downloads (git-ignored)
 | `sqlserver` keeps restarting | The SA password in `.env` is too weak (needs upper, lower, digit, symbol, 8+ chars). Fix it, then `docker compose down -v` and start again. |
 | A Spark task hangs on "Initial job has not accepted any resources" | The worker has less memory than `SPARK_EXECUTOR_MEMORY`. Keep `SPARK_WORKER_MEMORY` ≥ executor memory. |
 | Airflow login fails | The user is created only on the first start. Reset with `docker compose down -v` or create one: `docker compose exec airflow-webserver airflow users create ...` |
+| `raw_to_silver` fails with `Silver events for ... are empty` | That day has no raw file in HDFS. Check that `ingest_events` succeeded for the same day. |
 | Port already in use | Change the port in `.env` (for example `AIRFLOW_PORT=8091`). |
 
 ## Roadmap
@@ -206,7 +273,7 @@ data/                  local downloads (git-ignored)
 | --- | --- |
 | 1 | One-command environment ✅ |
 | 2 | Ingestion: REES46 sample + Frankfurter API to HDFS raw ✅ |
-| 3 | Silver: cleaning, quarantine, schema evolution, unit tests |
+| 3 | Silver: cleaning, quarantine, schema evolution, unit tests ✅ |
 | 4 | Warehouse: incremental load to SQL Server, dbt star schema + tests, ERD |
 | 5 | Airflow pipeline DAG, Telegram alerts, JSON logs, metrics table |
 | 6 | Streaming: Kafka producer + Spark Structured Streaming |

@@ -2,11 +2,12 @@
 
 catchup=True replays every day from start_date to end_date in order
 (max_active_runs=1), so each run loads only its own day: incremental by design.
-Day 2: raw ingestion. Next days add silver, warehouse and dbt tasks here.
+Day 2: raw ingestion. Day 3: silver (Spark). Next: warehouse and dbt.
 """
 from datetime import datetime, timedelta
 
 from airflow import DAG
+from airflow.operators.bash import BashOperator
 from airflow.operators.empty import EmptyOperator
 from airflow.operators.python import PythonOperator
 
@@ -52,5 +53,12 @@ with DAG(
     ingest_events = PythonOperator(task_id="ingest_events", python_callable=_ingest_events)
     ingest_fx = PythonOperator(task_id="ingest_fx", python_callable=_ingest_fx)
     raw_done = EmptyOperator(task_id="raw_done")
+    raw_to_silver = BashOperator(
+        task_id="raw_to_silver",
+        bash_command=(
+            "bash /opt/project/scripts/spark_submit.sh jobs/raw_to_silver.py "
+            "--date {{ ds }} --run-id '{{ run_id }}'"
+        ),
+    )
 
-    start >> [ingest_events, ingest_fx] >> raw_done
+    start >> [ingest_events, ingest_fx] >> raw_done >> raw_to_silver
