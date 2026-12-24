@@ -6,10 +6,11 @@ lake, cleans them with Spark, models them as a star schema in SQL Server with
 dbt, and serves them to a Power BI dashboard. Airflow orchestrates every step,
 and a Kafka stream replays live events.
 
-> Status: **Day 4 of 9** — one-command environment (day 1), daily raw
+> Status: **Day 5 of 9** — one-command environment (day 1), daily raw
 > ingestion into HDFS with metrics and watermarks (day 2), the silver layer
 > with quality rules, quarantine and schema evolution (day 3), and the SQL
-> Server warehouse with a dbt star schema and 50 data tests (day 4).
+> Server warehouse with a dbt star schema and 50 data tests (day 4), and
+> monitoring, a quarantine demo and incremental gold for speed (day 5).
 
 ## The business problem
 
@@ -201,7 +202,7 @@ docker exec -i hive beeline -u jdbc:hive2://localhost:10000/ -f /dev/stdin < sql
 A rerun of a day replaces that day in silver, in the HDFS quarantine and in
 `quarantine.events_rejected`, so nothing is ever counted twice.
 
-Unit tests (31 tests, including one per quality rule, the schema-evolution case and the event key):
+Unit tests (34 tests, including one per quality rule, the schema-evolution case, the event key, the quality demo file and dbt results):
 `docker compose exec spark-master python -m pytest -q`
 
 ## Day 4: the warehouse and the star schema (one step at a time)
@@ -252,6 +253,104 @@ Write it in `docs/data.md` (row *Gold (SQL Server fact)*).
 Run dbt by hand (all days, then tests):
 `docker compose exec airflow-scheduler bash -c 'cd $DBT_PROJECT_DIR && $DBT_BIN build'`
 
+## Day 5: monitoring, data quality and performance (one step at a time)
+
+Day 5 adds no new pipeline step. It makes the pipeline observable and faster:
+- every dbt model and test result of every run is saved in `ops.dbt_results`;
+- `ops.v_daily_quality` shows per day: raw rows, silver rows, rejected rows, duplicates, error rate, dbt tests passed / warned / failed;
+- the gold tables are now built incrementally (only what the day changed), and their tests check only the new day;
+- three helper DAGs: `rees46_perf_snapshot` (run times before/after), `rees46_quality_demo` (+ `_cleanup`) and `rees46_alert_test`.
+
+Each step ends with one check. **Do the steps in this order**: step 2 must run before step 3,
+because step 3 replaces the run times that step 2 saves.
+
+**Step 1. Put the day 5 files in the project folder** (keep your `.env`), then start the stack:
+```
+docker compose up -d
+```
+No new image is needed. The SQL Server init script adds `ops.dbt_results`, `ops.task_durations` and three views.
+*Check:* `docker compose ps -a` shows `sqlserver-init` as `Exited (0)`, and Airflow lists the 4 new DAGs.
+Switch on all 4 with their toggle (new DAGs start paused; they never run on their own, only when you trigger them).
+
+**Step 2. Save the "before" run times.** In Airflow, open `rees46_perf_snapshot`, click *Trigger DAG w/ config*, keep `label` = `before`, and trigger.
+It copies the October run times (day 4 version, gold rebuilt every day) into `ops.task_durations`.
+*Check:* in SSMS
+```sql
+SELECT * FROM rees46_dw.ops.v_perf_by_task WHERE label = 'before' ORDER BY avg_sec DESC;
+```
+shows 8 rows (7 tasks + `__whole_run__`), each with `runs` = 31.
+
+**Step 3. Rerun October with the incremental gold:**
+```
+docker compose exec airflow-scheduler airflow tasks clear rees46_daily_pipeline -s 2019-10-01 -e 2019-10-31 -y
+```
+Make sure the DAG is switched on.
+*Check:* 31 green runs again (7 tasks each).
+
+**Step 4. Save the "after" run times and compare.** Trigger `rees46_perf_snapshot` again with `label` = `after`.
+```sql
+SELECT * FROM rees46_dw.ops.v_perf_by_task ORDER BY task_id, label;
+SELECT * FROM rees46_dw.ops.v_perf_by_day ORDER BY logical_date;
+```
+*Check:* `dbt_build` is faster in `after`, and in `v_perf_by_day` the `dbt_after_sec` column stays about flat while `dbt_before_sec` grows day by day.
+Write the numbers in `docs/performance.md`.
+
+**Step 5. Look at the quality history:**
+```sql
+SELECT * FROM rees46_dw.ops.v_daily_quality ORDER BY run_id;
+```
+*Check:* 31 rows; `tests_fail` is 0 everywhere. `rejected_rows` is 0 for the real data (see below why that is expected), and `duplicate_rows` shows what the silver job removed.
+
+**Step 6. Show the quarantine with bad rows.** Trigger `rees46_quality_demo`.
+It writes 31 rows for the fake day 2099-12-31 (20 good, 3 duplicates, 8 bad, one per rule, plus a new column `coupon_code`) and runs the normal silver job on them. October is not touched.
+*Check:* 3 green tasks, and in SSMS
+```sql
+SELECT reject_reason, event_time, event_type, product_id, user_id, price
+FROM rees46_dw.quarantine.events_rejected WHERE event_date = '2099-12-31';
+```
+shows 8 rows, one per reason. Take the screenshot now.
+
+**Step 7. Remove the demo rows.** Trigger `rees46_quality_demo_cleanup`.
+*Check:* the same query returns 0 rows, and `ops.v_daily_quality` has 31 rows again (no `quality_demo` row).
+
+**Step 8. Test the failure alert.** Trigger `rees46_alert_test`. It fails on purpose.
+*Check:* the task is red. Without Telegram, its log shows `Telegram not configured, alert not sent`.
+With Telegram (optional): create a bot with @BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env`,
+run `docker compose up -d`, trigger again, and the message arrives on your phone.
+
+### Why the quarantine is empty for the real data
+
+The REES46 export is machine-generated: in the October run every row had a valid `event_time`
+in UTC, one of the three event types, a product id, a user id and a price of 0 or more (0 rejected
+rows in 31 days). The columns with missing values
+are `category_code`, `brand` and `user_session`, and the silver job fills or keeps those instead of
+rejecting the row. So zero rejections is the expected result, not a rule that never fires:
+- each of the 8 rules has its own unit test (`tests/test_silver.py`),
+- `rees46_quality_demo` shows each rule catching its row on the real pipeline,
+- the silver job still removes exact duplicate rows, visible as `duplicate_rows` in `ops.v_daily_quality`.
+
+### What made the pipeline slower every day, and the fix
+
+In day 4, `dim_date`, `dim_product`, `dim_user`, `fct_sessions` and `agg_daily_category_funnel`
+were rebuilt from the whole month on every run, and the tests on `fct_events` and `staging.events`
+scanned the whole table. Day 1 read 1 day of data, day 31 read 31 days, so the run time grew with the data.
+
+Day 5 builds them incrementally (dbt `delete+insert` on their key):
+
+| Table | Daily run reads |
+| --- | --- |
+| `dim_date`, `agg_daily_category_funnel` | only the run's day |
+| `dim_product` | only the run's day: for each product seen that day, the newer of (row in the table, day's last event) wins, compared on `latest_event_ts` |
+| `dim_user` | users active that day, recomputed from all their events |
+| `fct_sessions` | sessions with events that day, recomputed from all their events (a session across midnight stays one row) |
+| tests on `fct_events`, `staging.events`, `fct_sessions` | only the run's day (`where` config); the event id contains the timestamp, so a duplicate can only be inside one day |
+
+Measured in the sandbox on 10.7 million events (31 days, the same size as the real run), dbt for
+the last day of October took **about 110 s before and about 25 s after**. The gold tables are
+identical to a full rebuild (checked with a checksum of every table). See [docs/performance.md](docs/performance.md).
+
+A full rebuild is still possible by hand: `dbt build --full-refresh`.
+
 ## Memory budget
 
 Measured on the test machine with everything idle (Hive off):
@@ -292,18 +391,22 @@ All limits live in `.env`. On a machine with less memory, lower
 | Incremental fact by day (delete + insert) | Each Airflow run only touches its own day, and a rerun gives the same result | Full rebuild each run (slow at 10M rows), MERGE |
 | Dimensions rebuilt each run, SCD type 1 | Small tables; the dashboard needs current brand/category | SCD type 2 with dbt snapshots |
 | Own `value_between` test instead of dbt packages | `dbt deps` would need internet in the container; one small macro is enough | dbt_utils / dbt_expectations, Great Expectations |
+| Incremental dims and sessions (recompute only touched keys) | The run time no longer grows with the data, and the result equals a full rebuild | Full rebuild every run (day 4 version, kept as the "before" measurement) |
+| Run history in SQL Server (`ops.*`) | Metrics, dbt results and timings sit next to the data and can go into Power BI | Prometheus + Grafana (more containers) |
 | All secrets in `.env` | Never hardcoded; `.env` is git-ignored | Azure Key Vault (planned extra) |
 
 ## Project structure
 
 ```
-airflow/dags/          DAGs: platform_smoke_test, rees46_prepare_landing, rees46_daily_pipeline
+airflow/dags/          DAGs: platform_smoke_test, rees46_prepare_landing, rees46_daily_pipeline,
+                       rees46_perf_snapshot, rees46_quality_demo (+ _cleanup), rees46_alert_test
 airflow/dags/common/   shared DAG code (Telegram alert callback)
 jobs/                  Spark jobs; jobs/common = session, JDBC, HDFS, logging helpers;
                        jobs/ingest = raw ingestion; jobs/silver = cleaning rules (unit-tested)
 sql/hive/              optional Hive tables over raw and silver
 dbt/                   dbt project: staging views, gold star schema, seeds, tests (credentials from env)
 docs/erd.md            star schema diagram (Mermaid) and grain of each table
+docs/performance.md    before/after run times
 docker/                Dockerfiles, Hadoop config, SQL Server init script
 scripts/spark_submit.sh   submits a job from Airflow to the Spark cluster
 docs/data.md           sources, licences and sampling method
@@ -330,7 +433,7 @@ data/                  local downloads (git-ignored)
 | 2 | Ingestion: REES46 sample + Frankfurter API to HDFS raw ✅ |
 | 3 | Silver: cleaning, quarantine, schema evolution, unit tests ✅ |
 | 4 | Warehouse: incremental load to SQL Server, dbt star schema + tests, ERD ✅ |
-| 5 | Airflow pipeline DAG, Telegram alerts, JSON logs, metrics table |
+| 5 | Monitoring (dbt results, quality view, alert test), quarantine demo, performance before/after ✅ |
 | 6 | Streaming: Kafka producer + Spark Structured Streaming |
 | 7 | Power BI dashboard, dbt docs lineage, performance before/after |
 | 8 | CI (GitHub Actions), full README, runbook |

@@ -1,5 +1,8 @@
+{{ config(materialized='incremental', unique_key='user_session', incremental_strategy='delete+insert') }}
 -- One row per session: how far the user got in the funnel and what was bought.
 -- Answers "where do users drop off?" and "when do sessions convert?".
+-- Daily run: only sessions with events that day are recomputed, from all their events,
+-- so a session that crosses midnight is still one correct row.
 select
     user_session,
     min(user_id)                                                    as user_id,
@@ -17,4 +20,10 @@ select
     max(case when event_type = 'purchase' then 1 else 0 end)        as converted
 from {{ ref('fct_events') }}
 where user_session is not null
+{% if is_daily_run() %}
+  and user_session in (
+      select user_session from {{ ref('fct_events') }}
+      where event_date = '{{ var("run_date") }}' and user_session is not null
+  )
+{% endif %}
 group by user_session

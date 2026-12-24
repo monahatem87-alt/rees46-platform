@@ -107,5 +107,78 @@ CREATE TABLE staging.fx_rates (
 );
 GO
 
+-- Day 5: monitoring tables and views
+IF OBJECT_ID(N'ops.dbt_results') IS NULL
+CREATE TABLE ops.dbt_results (
+    run_id             NVARCHAR(150)  NOT NULL,
+    unique_id          NVARCHAR(300)  NOT NULL,
+    resource_type      NVARCHAR(20)   NOT NULL,
+    status             NVARCHAR(20)   NOT NULL,
+    execution_time_sec DECIMAL(10,3)  NULL,
+    failures           INT            NULL,
+    message            NVARCHAR(1000) NULL,
+    recorded_at        DATETIME2(0)   NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT pk_dbt_results PRIMARY KEY (run_id, unique_id)
+);
+GO
+
+-- Task durations copied from Airflow by the rees46_perf_snapshot DAG (label = before / after)
+IF OBJECT_ID(N'ops.task_durations') IS NULL
+CREATE TABLE ops.task_durations (
+    label        NVARCHAR(20)  NOT NULL,
+    run_id       NVARCHAR(150) NOT NULL,
+    logical_date DATE          NOT NULL,
+    task_id      NVARCHAR(100) NOT NULL,
+    state        NVARCHAR(20)  NULL,
+    duration_sec DECIMAL(10,2) NULL,
+    captured_at  DATETIME2(0)  NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT pk_task_durations PRIMARY KEY (label, run_id, task_id)
+);
+GO
+
+-- One row per daily run: rows in/out, rejected, duplicates, error rate and dbt test results
+CREATE OR ALTER VIEW ops.v_daily_quality AS
+SELECT
+    m.run_id,
+    m.rows_in                                              AS raw_rows,
+    m.rows_out                                             AS silver_rows,
+    m.rows_rejected                                        AS rejected_rows,
+    m.rows_in - m.rows_out - m.rows_rejected               AS duplicate_rows,
+    CAST(100.0 * m.rows_rejected / NULLIF(m.rows_in, 0) AS DECIMAL(9,4)) AS error_rate_pct,
+    d.tests_pass, d.tests_warn, d.tests_fail,
+    m.duration_sec                                         AS silver_duration_sec
+FROM ops.pipeline_metrics m
+LEFT JOIN (
+    SELECT run_id,
+           SUM(CASE WHEN status = 'pass' THEN 1 ELSE 0 END)            AS tests_pass,
+           SUM(CASE WHEN status = 'warn' THEN 1 ELSE 0 END)            AS tests_warn,
+           SUM(CASE WHEN status IN ('fail', 'error') THEN 1 ELSE 0 END) AS tests_fail
+    FROM ops.dbt_results WHERE resource_type = 'test' GROUP BY run_id
+) d ON d.run_id = m.run_id
+WHERE m.stage = 'silver_events';
+GO
+
+-- Performance before/after: average and slowest time per task
+CREATE OR ALTER VIEW ops.v_perf_by_task AS
+SELECT label, task_id,
+       COUNT(*)                         AS runs,
+       CAST(AVG(duration_sec) AS DECIMAL(10,2)) AS avg_sec,
+       MIN(duration_sec)                AS min_sec,
+       MAX(duration_sec)                AS max_sec
+FROM ops.task_durations
+GROUP BY label, task_id;
+GO
+
+-- Performance before/after per day: does the run time grow as data accumulates?
+CREATE OR ALTER VIEW ops.v_perf_by_day AS
+SELECT logical_date,
+       MAX(CASE WHEN label = 'before' AND task_id = 'dbt_build' THEN duration_sec END) AS dbt_before_sec,
+       MAX(CASE WHEN label = 'after'  AND task_id = 'dbt_build' THEN duration_sec END) AS dbt_after_sec,
+       MAX(CASE WHEN label = 'before' AND task_id = '__whole_run__' THEN duration_sec END) AS run_before_sec,
+       MAX(CASE WHEN label = 'after'  AND task_id = '__whole_run__' THEN duration_sec END) AS run_after_sec
+FROM ops.task_durations
+GROUP BY logical_date;
+GO
+
 PRINT 'Warehouse ready';
 GO

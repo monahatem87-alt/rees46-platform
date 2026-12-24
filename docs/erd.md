@@ -45,6 +45,7 @@ erDiagram
         varchar brand
         decimal latest_price_usd
         date first_seen_date
+        datetime2 latest_event_ts "time of the event the attributes come from"
     }
     dim_user {
         bigint user_id PK
@@ -87,11 +88,11 @@ erDiagram
 | Table | Grain | Load |
 | --- | --- | --- |
 | `fct_events` | one event | incremental, one day per Airflow run (the day is deleted, then inserted again, so reruns are safe) |
-| `fct_sessions` | one session | rebuilt each run from `fct_events` |
-| `agg_daily_category_funnel` | day x top-level category | rebuilt each run |
-| `dim_product` | one product, latest attributes (SCD type 1) | rebuilt each run |
-| `dim_user` | one sampled user | rebuilt each run |
-| `dim_date` | one day with events | rebuilt each run |
+| `fct_sessions` | one session | incremental: sessions with events on the run's day |
+| `agg_daily_category_funnel` | day x top-level category | incremental: the run's day |
+| `dim_product` | one product, latest attributes (SCD type 1) | incremental: products seen on the run's day |
+| `dim_user` | one sampled user | incremental: users active on the run's day |
+| `dim_date` | one day with events | incremental: the run's day |
 | `dim_event_type` | one funnel step | dbt seed (CSV in git) |
 
 ## Which table answers which business question

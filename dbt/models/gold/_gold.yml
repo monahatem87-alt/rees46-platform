@@ -1,5 +1,10 @@
 version: 2
 
+# Tests on the big tables (fct_events, fct_sessions, staging.events) use a
+# "where" config: in the daily Airflow run they check only the day just loaded, because
+# the other days were already tested when they were loaded. A manual `dbt build`
+# (no run_date) tests the whole table.
+
 models:
   - name: dim_date
     description: Calendar dimension (one row per day with events)
@@ -35,43 +40,74 @@ models:
     description: "Fact table, grain = one event. Incremental: one day per Airflow run."
     columns:
       - name: event_id
-        data_tests: [unique, not_null]
+        description: Unique inside a day is enough, because event_ts is part of the hash
+        data_tests:
+          - unique:
+              config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
+          - not_null:
+              config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
       - name: date_key
         data_tests:
-          - not_null
-          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+          - not_null:
+              config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+              config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
       - name: product_id
         data_tests:
-          - not_null
-          - relationships: {arguments: {to: ref('dim_product'), field: product_id}}
+          - not_null:
+              config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
+          - relationships:
+              arguments: {to: ref('dim_product'), field: product_id}
+              config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
       - name: user_id
         data_tests:
-          - not_null
-          - relationships: {arguments: {to: ref('dim_user'), field: user_id}}
+          - not_null:
+              config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
+          - relationships:
+              arguments: {to: ref('dim_user'), field: user_id}
+              config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
       - name: event_type
         data_tests:
-          - relationships: {arguments: {to: ref('dim_event_type'), field: event_type}}
+          - relationships:
+              arguments: {to: ref('dim_event_type'), field: event_type}
+              config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
       - name: price_usd
         data_tests:
-          - not_null
-          - value_between: {arguments: {min_value: 0, max_value: 100000}}
+          - not_null:
+              config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
+          - value_between:
+              arguments: {min_value: 0, max_value: 100000}
+              config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
       - name: price_eur
         description: Null only if the exchange rate for that day is missing
         data_tests:
           - not_null:
-              config: {severity: warn}
+              config:
+                severity: warn
+                where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"
 
   - name: fct_sessions
-    description: One row per session with funnel flags and revenue
+    description: >
+      One row per session with funnel flags and revenue. Daily run: tests check the
+      sessions that started on the run's day or the day before (the ones it can change).
     columns:
       - name: user_session
-        data_tests: [unique, not_null]
+        data_tests:
+          - unique:
+              config: {where: "{% if var('run_date') %}date_key >= {{ var('run_date') | string | replace('-', '') }} - 1{% else %}1 = 1{% endif %}"}
+          - not_null:
+              config: {where: "{% if var('run_date') %}date_key >= {{ var('run_date') | string | replace('-', '') }} - 1{% else %}1 = 1{% endif %}"}
       - name: duration_sec
         data_tests:
-          - value_between: {arguments: {min_value: 0}}
+          - value_between:
+              arguments: {min_value: 0}
+              config: {where: "{% if var('run_date') %}date_key >= {{ var('run_date') | string | replace('-', '') }} - 1{% else %}1 = 1{% endif %}"}
       - name: converted
         data_tests:
-          - accepted_values: {arguments: {values: [0, 1], quote: false}}
+          - accepted_values:
+              arguments: {values: [0, 1], quote: false}
+              config: {where: "{% if var('run_date') %}date_key >= {{ var('run_date') | string | replace('-', '') }} - 1{% else %}1 = 1{% endif %}"}
 
   - name: agg_daily_category_funnel
     description: Daily funnel per top-level category (dashboard table)

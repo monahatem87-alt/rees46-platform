@@ -5,18 +5,28 @@ sources:
     schema: staging
     tables:
       - name: events
-        description: Clean, de-duplicated events (silver layer), one row per event
+        description: >
+          Clean, de-duplicated events (silver layer), one row per event.
+          Daily run: tests check only the day just loaded.
         columns:
           - name: event_id
-            data_tests: [not_null, unique]
+            data_tests:
+              - not_null:
+                  config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
+              - unique:
+                  config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
           - name: event_date
             data_tests: [not_null]
           - name: event_type
             data_tests:
-              - accepted_values: {arguments: {values: [view, cart, purchase]}}
+              - accepted_values:
+                  arguments: {values: [view, cart, purchase]}
+                  config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
           - name: price
             data_tests:
-              - value_between: {arguments: {min_value: 0}}
+              - value_between:
+                  arguments: {min_value: 0}
+                  config: {where: "{% if var('run_date') %}event_date = '{{ var('run_date') }}'{% else %}1 = 1{% endif %}"}
       - name: fx_rates
         description: Daily USD exchange rates (Frankfurter API, ECB data)
         columns:
