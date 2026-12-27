@@ -23,11 +23,11 @@
                       "Entity": "KPI"
                     }
                   },
-                  "Property": "Sessions"
+                  "Property": "Total sessions"
                 }
               },
-              "queryRef": "KPI.Sessions",
-              "nativeQueryRef": "Sessions"
+              "queryRef": "KPI.Total sessions",
+              "nativeQueryRef": "Total sessions"
             }
           ]
         }

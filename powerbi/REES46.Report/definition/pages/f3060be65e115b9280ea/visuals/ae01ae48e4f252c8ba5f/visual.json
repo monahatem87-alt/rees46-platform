@@ -23,11 +23,11 @@
                       "Entity": "KPI"
                     }
                   },
-                  "Property": "Events"
+                  "Property": "Total events"
                 }
               },
-              "queryRef": "KPI.Events",
-              "nativeQueryRef": "Events"
+              "queryRef": "KPI.Total events",
+              "nativeQueryRef": "Total events"
             }
           ]
         }

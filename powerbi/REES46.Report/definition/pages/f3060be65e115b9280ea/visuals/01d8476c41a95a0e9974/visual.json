@@ -23,11 +23,11 @@
                       "Entity": "KPI"
                     }
                   },
-                  "Property": "View to purchase"
+                  "Property": "Overall view to purchase"
                 }
               },
-              "queryRef": "KPI.View to purchase",
-              "nativeQueryRef": "View to purchase"
+              "queryRef": "KPI.Overall view to purchase",
+              "nativeQueryRef": "Overall view to purchase"
             }
           ]
         }

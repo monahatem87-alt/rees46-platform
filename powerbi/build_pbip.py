@@ -15,6 +15,7 @@ be changed in Transform data > Edit parameters.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import uuid
 from pathlib import Path
@@ -31,13 +32,13 @@ TABLES: dict[str, dict] = {
         "cols": {"events": "i", "purchases": "i", "revenue_usd": "d", "revenue_eur": "d",
                  "view_to_purchase": "d", "users": "i", "sessions": "i"},
         "measures": {
-            "Events": ("SUM(KPI[events])", "#,0"),
-            "Users": ("SUM(KPI[users])", "#,0"),
-            "Sessions": ("SUM(KPI[sessions])", "#,0"),
-            "Purchases": ("SUM(KPI[purchases])", "#,0"),
-            "Revenue USD": ("SUM(KPI[revenue_usd])", "$#,0"),
-            "Revenue EUR": ("SUM(KPI[revenue_eur])", "#,0 €"),
-            "View to purchase": ("MAX(KPI[view_to_purchase])", "0.00%"),
+            "Total events": ("SUM(KPI[events])", "#,0"),
+            "Total users": ("SUM(KPI[users])", "#,0"),
+            "Total sessions": ("SUM(KPI[sessions])", "#,0"),
+            "Total purchases": ("SUM(KPI[purchases])", "#,0"),
+            "Total revenue USD": ("SUM(KPI[revenue_usd])", "$#,0"),
+            "Total revenue EUR": ("SUM(KPI[revenue_eur])", "#,0 €"),
+            "Overall view to purchase": ("MAX(KPI[view_to_purchase])", "0.00%"),
         },
     },
     "SessionFunnel": {
@@ -115,6 +116,43 @@ TABLES: dict[str, dict] = {
         },
     },
 }
+
+NAME_OK = re.compile(r"^[A-Za-z][A-Za-z0-9 ]*$")
+
+
+def check_names() -> list[str]:
+    """Naming rules Power BI Desktop enforces when it loads the model.
+
+    The TMDL library accepts these models, but Desktop refuses to open them, so the
+    generator stops before writing anything. Names are compared ignoring case.
+    """
+    problems = []
+    tables = {t.casefold(): t for t in TABLES}
+    if len(tables) != len(TABLES):
+        problems.append("two tables have the same name")
+    columns = {}
+    for t, spec in TABLES.items():
+        seen = set()
+        for c in spec["cols"]:
+            if c.casefold() in seen:
+                problems.append(f"{t}: column {c} twice")
+            seen.add(c.casefold())
+            columns.setdefault(c.casefold(), f"{t}[{c}]")
+    measures = {}
+    for t, spec in TABLES.items():
+        for m in spec["measures"]:
+            key = m.casefold()
+            if not NAME_OK.match(m):
+                problems.append(f"measure '{m}': use only letters, digits and spaces")
+            if key in measures:
+                problems.append(f"measure '{m}' in {t} and {measures[key]}")
+            if key in columns:
+                problems.append(f"measure '{m}' in {t} has the name of column {columns[key]}")
+            if key in tables:
+                problems.append(f"measure '{m}' in {t} has the name of a table")
+            measures[key] = t
+    return problems
+
 
 TMDL_TYPE = {"i": "int64", "s": "string", "d": "double", "t": "dateTime"}
 TMDL_FMT = {"i": "#,0", "d": "#,0.00", "t": "yyyy-mm-dd"}
@@ -245,10 +283,14 @@ def card(vid, x, y, table, measure) -> dict:
 
 def pages() -> list[tuple[str, str, list[dict]]]:
     p1 = "funnel"
-    kpis = ["Events", "Users", "Sessions", "Purchases", "Revenue USD", "View to purchase"]
+    # (visual id seed, measure): the seeds are the first measure names, so the visual
+    # folders keep their names and a zip unpacked over an older copy leaves no stale visual
+    kpis = [("Events", "Total events"), ("Users", "Total users"), ("Sessions", "Total sessions"),
+            ("Purchases", "Total purchases"), ("Revenue USD", "Total revenue USD"),
+            ("View to purchase", "Overall view to purchase")]
     v1 = [textbox(stable_id(p1, "title"), 20, 10, 1240, 50,
                   "Q1  Where do shoppers drop off between viewing and buying?", "20pt", True)]
-    v1 += [card(stable_id(p1, k), 20 + i * 208, 70, "KPI", k) for i, k in enumerate(kpis)]
+    v1 += [card(stable_id(p1, seed), 20 + i * 208, 70, "KPI", m) for i, (seed, m) in enumerate(kpis)]
     v1.append(visual(stable_id(p1, "funnel"), 20, 195, 610, 430, "funnel",
                      {"Category": [col("SessionFunnel", "step")],
                       "Y": [msr("SessionFunnel", "Funnel sessions")]},
@@ -365,6 +407,9 @@ def write_report(root: Path) -> None:
 
 
 def main() -> None:
+    problems = check_names()
+    if problems:
+        raise SystemExit("Power BI would refuse this model:\n  " + "\n  ".join(problems))
     for sub in (f"{NAME}.SemanticModel", f"{NAME}.Report"):
         shutil.rmtree(HERE / sub, ignore_errors=True)
     write_model(HERE / f"{NAME}.SemanticModel")

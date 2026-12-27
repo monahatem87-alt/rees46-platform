@@ -23,11 +23,11 @@
                       "Entity": "KPI"
                     }
                   },
-                  "Property": "Revenue USD"
+                  "Property": "Total revenue USD"
                 }
               },
-              "queryRef": "KPI.Revenue USD",
-              "nativeQueryRef": "Revenue USD"
+              "queryRef": "KPI.Total revenue USD",
+              "nativeQueryRef": "Total revenue USD"
             }
           ]
         }

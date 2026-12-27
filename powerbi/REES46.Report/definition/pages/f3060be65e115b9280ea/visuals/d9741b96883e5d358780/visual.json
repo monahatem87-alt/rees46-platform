@@ -23,11 +23,11 @@
                       "Entity": "KPI"
                     }
                   },
-                  "Property": "Users"
+                  "Property": "Total users"
                 }
               },
-              "queryRef": "KPI.Users",
-              "nativeQueryRef": "Users"
+              "queryRef": "KPI.Total users",
+              "nativeQueryRef": "Total users"
             }
           ]
         }

@@ -23,11 +23,11 @@
                       "Entity": "KPI"
                     }
                   },
-                  "Property": "Purchases"
+                  "Property": "Total purchases"
                 }
               },
-              "queryRef": "KPI.Purchases",
-              "nativeQueryRef": "Purchases"
+              "queryRef": "KPI.Total purchases",
+              "nativeQueryRef": "Total purchases"
             }
           ]
         }

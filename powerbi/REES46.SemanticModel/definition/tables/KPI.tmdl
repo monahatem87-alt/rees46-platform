@@ -1,24 +1,24 @@
 table KPI
 
-	measure Events = SUM(KPI[events])
+	measure 'Total events' = SUM(KPI[events])
 		formatString: #,0
 
-	measure Users = SUM(KPI[users])
+	measure 'Total users' = SUM(KPI[users])
 		formatString: #,0
 
-	measure Sessions = SUM(KPI[sessions])
+	measure 'Total sessions' = SUM(KPI[sessions])
 		formatString: #,0
 
-	measure Purchases = SUM(KPI[purchases])
+	measure 'Total purchases' = SUM(KPI[purchases])
 		formatString: #,0
 
-	measure 'Revenue USD' = SUM(KPI[revenue_usd])
+	measure 'Total revenue USD' = SUM(KPI[revenue_usd])
 		formatString: $#,0
 
-	measure 'Revenue EUR' = SUM(KPI[revenue_eur])
+	measure 'Total revenue EUR' = SUM(KPI[revenue_eur])
 		formatString: #,0 €
 
-	measure 'View to purchase' = MAX(KPI[view_to_purchase])
+	measure 'Overall view to purchase' = MAX(KPI[view_to_purchase])
 		formatString: 0.00%
 
 	column events

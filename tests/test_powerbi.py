@@ -63,3 +63,18 @@ def test_report_has_four_pages_for_the_three_questions():
     names = [display for _, display, _ in pbip.pages()]
     assert names[:3] == ["1 Funnel", "2 Revenue drivers", "3 Timing and missed demand"]
     assert len(names) == 4
+
+
+def test_names_power_bi_desktop_accepts():
+    # Power BI Desktop refused "Events" (measure) next to "events" (column): names are
+    # compared ignoring case, measure names are unique in the whole model.
+    assert pbip.check_names() == []
+
+
+def test_name_check_catches_a_measure_named_like_a_column():
+    table = pbip.TABLES["KPI"]
+    table["measures"]["EVENTS"] = ("SUM(KPI[events])", "#,0")
+    try:
+        assert any("column KPI[events]" in p for p in pbip.check_names())
+    finally:
+        del table["measures"]["EVENTS"]
