@@ -20,19 +20,34 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "KPI"
+                      "Entity": "Headline"
                     }
                   },
                   "Property": "Total events"
                 }
               },
-              "queryRef": "KPI.Total events",
+              "queryRef": "Headline.Total events",
               "nativeQueryRef": "Total events"
             }
           ]
         }
       }
     },
-    "drillFilterOtherVisuals": true
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "labels": [
+        {
+          "properties": {
+            "labelDisplayUnits": {
+              "expr": {
+                "Literal": {
+                  "Value": "1D"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
   }
 }

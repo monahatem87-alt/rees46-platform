@@ -20,19 +20,34 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "KPI"
+                      "Entity": "Headline"
                     }
                   },
                   "Property": "Total users"
                 }
               },
-              "queryRef": "KPI.Total users",
+              "queryRef": "Headline.Total users",
               "nativeQueryRef": "Total users"
             }
           ]
         }
       }
     },
-    "drillFilterOtherVisuals": true
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "labels": [
+        {
+          "properties": {
+            "labelDisplayUnits": {
+              "expr": {
+                "Literal": {
+                  "Value": "1D"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
   }
 }

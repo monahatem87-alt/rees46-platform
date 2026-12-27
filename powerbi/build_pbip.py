@@ -27,18 +27,18 @@ DATABASE = "rees46_dw"
 
 # column types: i = int64, s = string, d = decimal number, t = date
 TABLES: dict[str, dict] = {
-    "KPI": {
+    "Headline": {
         "view": "v_kpi",
         "cols": {"events": "i", "purchases": "i", "revenue_usd": "d", "revenue_eur": "d",
                  "view_to_purchase": "d", "users": "i", "sessions": "i"},
         "measures": {
-            "Total events": ("SUM(KPI[events])", "#,0"),
-            "Total users": ("SUM(KPI[users])", "#,0"),
-            "Total sessions": ("SUM(KPI[sessions])", "#,0"),
-            "Total purchases": ("SUM(KPI[purchases])", "#,0"),
-            "Total revenue USD": ("SUM(KPI[revenue_usd])", "$#,0"),
-            "Total revenue EUR": ("SUM(KPI[revenue_eur])", "#,0 €"),
-            "Overall view to purchase": ("MAX(KPI[view_to_purchase])", "0.00%"),
+            "Total events": ("SUM(Headline[events])", "#,0"),
+            "Total users": ("SUM(Headline[users])", "#,0"),
+            "Total sessions": ("SUM(Headline[sessions])", "#,0"),
+            "Total purchases": ("SUM(Headline[purchases])", "#,0"),
+            "Total revenue USD": ("SUM(Headline[revenue_usd])", "$#,0"),
+            "Total revenue EUR": ("SUM(Headline[revenue_eur])", "#,0 €"),
+            "Overall view to purchase": ("MAX(Headline[view_to_purchase])", "0.00%"),
         },
     },
     "SessionFunnel": {
@@ -118,6 +118,10 @@ TABLES: dict[str, dict] = {
 }
 
 NAME_OK = re.compile(r"^[A-Za-z][A-Za-z0-9 ]*$")
+# object kinds of the Power BI model (a table named "KPI" broke its card visuals)
+RESERVED = {"kpi", "measure", "measures", "column", "columns", "table", "tables", "partition", "model",
+            "database", "role", "perspective", "culture", "expression", "relationship", "hierarchy",
+            "level", "calculationgroup", "annotation", "date", "time"}
 
 
 def check_names() -> list[str]:
@@ -130,6 +134,9 @@ def check_names() -> list[str]:
     tables = {t.casefold(): t for t in TABLES}
     if len(tables) != len(TABLES):
         problems.append("two tables have the same name")
+    for t in TABLES:
+        if t.casefold() in RESERVED:
+            problems.append(f"table {t}: '{t}' is a model keyword, use another name")
     columns = {}
     for t, spec in TABLES.items():
         seen = set()
@@ -277,8 +284,12 @@ def textbox(vid, x, y, w, h, text, size="14pt", bold=False) -> dict:
                        "drillFilterOtherVisuals": True}}
 
 
+# show whole numbers (10,598,386), not Power BI's automatic "11M" / "0M"
+FULL_NUMBERS = {"labels": [{"properties": {"labelDisplayUnits": lit("1D")}}]}
+
+
 def card(vid, x, y, table, measure) -> dict:
-    return visual(vid, x, y, 200, 110, "card", {"Values": [msr(table, measure)]})
+    return visual(vid, x, y, 200, 110, "card", {"Values": [msr(table, measure)]}, objects=FULL_NUMBERS)
 
 
 def pages() -> list[tuple[str, str, list[dict]]]:
@@ -290,11 +301,11 @@ def pages() -> list[tuple[str, str, list[dict]]]:
             ("View to purchase", "Overall view to purchase")]
     v1 = [textbox(stable_id(p1, "title"), 20, 10, 1240, 50,
                   "Q1  Where do shoppers drop off between viewing and buying?", "20pt", True)]
-    v1 += [card(stable_id(p1, seed), 20 + i * 208, 70, "KPI", m) for i, (seed, m) in enumerate(kpis)]
+    v1 += [card(stable_id(p1, seed), 20 + i * 208, 70, "Headline", m) for i, (seed, m) in enumerate(kpis)]
     v1.append(visual(stable_id(p1, "funnel"), 20, 195, 610, 430, "funnel",
                      {"Category": [col("SessionFunnel", "step")],
                       "Y": [msr("SessionFunnel", "Funnel sessions")]},
-                     title="Sessions per funnel step"))
+                     title="Sessions per funnel step", objects=FULL_NUMBERS))
     cat_rate = msr("CategoryFunnel", "Category view to purchase")
     v1.append(visual(stable_id(p1, "catrate"), 650, 195, 610, 430, "clusteredBarChart",
                      {"Category": [col("CategoryFunnel", "category_l1")], "Y": [cat_rate]},

@@ -20,19 +20,34 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "KPI"
+                      "Entity": "Headline"
                     }
                   },
                   "Property": "Total purchases"
                 }
               },
-              "queryRef": "KPI.Total purchases",
+              "queryRef": "Headline.Total purchases",
               "nativeQueryRef": "Total purchases"
             }
           ]
         }
       }
     },
-    "drillFilterOtherVisuals": true
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "labels": [
+        {
+          "properties": {
+            "labelDisplayUnits": {
+              "expr": {
+                "Literal": {
+                  "Value": "1D"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
   }
 }

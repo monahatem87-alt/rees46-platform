@@ -1,24 +1,24 @@
-table KPI
+table Headline
 
-	measure 'Total events' = SUM(KPI[events])
+	measure 'Total events' = SUM(Headline[events])
 		formatString: #,0
 
-	measure 'Total users' = SUM(KPI[users])
+	measure 'Total users' = SUM(Headline[users])
 		formatString: #,0
 
-	measure 'Total sessions' = SUM(KPI[sessions])
+	measure 'Total sessions' = SUM(Headline[sessions])
 		formatString: #,0
 
-	measure 'Total purchases' = SUM(KPI[purchases])
+	measure 'Total purchases' = SUM(Headline[purchases])
 		formatString: #,0
 
-	measure 'Total revenue USD' = SUM(KPI[revenue_usd])
+	measure 'Total revenue USD' = SUM(Headline[revenue_usd])
 		formatString: $#,0
 
-	measure 'Total revenue EUR' = SUM(KPI[revenue_eur])
+	measure 'Total revenue EUR' = SUM(Headline[revenue_eur])
 		formatString: #,0 €
 
-	measure 'Overall view to purchase' = MAX(KPI[view_to_purchase])
+	measure 'Overall view to purchase' = MAX(Headline[view_to_purchase])
 		formatString: 0.00%
 
 	column events
@@ -63,7 +63,7 @@ table KPI
 		summarizeBy: none
 		sourceColumn: sessions
 
-	partition KPI = m
+	partition Headline = m
 		mode: import
 		source =
 				let

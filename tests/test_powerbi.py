@@ -72,9 +72,13 @@ def test_names_power_bi_desktop_accepts():
 
 
 def test_name_check_catches_a_measure_named_like_a_column():
-    table = pbip.TABLES["KPI"]
-    table["measures"]["EVENTS"] = ("SUM(KPI[events])", "#,0")
+    table = pbip.TABLES["Headline"]
+    table["measures"]["EVENTS"] = ("SUM(Headline[events])", "#,0")
     try:
-        assert any("column KPI[events]" in p for p in pbip.check_names())
+        assert any("column Headline[events]" in p for p in pbip.check_names())
     finally:
         del table["measures"]["EVENTS"]
+
+
+def test_no_table_uses_a_model_keyword_as_name():
+    assert not [t for t in pbip.TABLES if t.casefold() in pbip.RESERVED]

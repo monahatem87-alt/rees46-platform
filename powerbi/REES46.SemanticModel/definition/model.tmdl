@@ -9,7 +9,7 @@ model Model
 
 annotation __PBI_TimeIntelligenceEnabled = 0
 
-ref table KPI
+ref table Headline
 ref table SessionFunnel
 ref table CategoryFunnel
 ref table CategoryRevenue

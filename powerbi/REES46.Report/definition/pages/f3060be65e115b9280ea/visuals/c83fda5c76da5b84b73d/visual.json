@@ -20,19 +20,34 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "KPI"
+                      "Entity": "Headline"
                     }
                   },
                   "Property": "Total sessions"
                 }
               },
-              "queryRef": "KPI.Total sessions",
+              "queryRef": "Headline.Total sessions",
               "nativeQueryRef": "Total sessions"
             }
           ]
         }
       }
     },
-    "drillFilterOtherVisuals": true
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "labels": [
+        {
+          "properties": {
+            "labelDisplayUnits": {
+              "expr": {
+                "Literal": {
+                  "Value": "1D"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
   }
 }
