@@ -296,8 +296,12 @@ def textbox(vid, x, y, w, h, text, size="14pt", bold=False) -> dict:
 FULL_NUMBERS = {"labels": [{"properties": {"labelDisplayUnits": lit("1D")}}]}
 
 
+# cards: whole numbers at 24 pt, so 10,598,386 fits the 200 px card (the default size cut it to "10,59...")
+CARD_LABELS = {"labels": [{"properties": {"labelDisplayUnits": lit("1D"), "fontSize": lit("24D")}}]}
+
+
 def card(vid, x, y, table, measure) -> dict:
-    return visual(vid, x, y, 200, 110, "card", {"Values": [msr(table, measure)]}, objects=FULL_NUMBERS)
+    return visual(vid, x, y, 200, 110, "card", {"Values": [msr(table, measure)]}, objects=CARD_LABELS)
 
 
 def pages() -> list[tuple[str, str, list[dict]]]:
