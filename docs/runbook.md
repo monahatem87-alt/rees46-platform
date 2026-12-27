@@ -49,7 +49,7 @@ partition, the staging rows, and the gold rows by `delete+insert`.
 
 ## When something fails
 
-1. **The Telegram alert arrives.** To turn it on once, run `scripts\setup_alerts.ps1`. It asks for the bot token, finds the chat id, writes `.env`, and sends a real test alert. It names the DAG, the task, the date and the log link. Every task has retries, so the alert means it failed every retry.
+1. **The Telegram alert arrives.** To turn it on once, run `scripts\setup_alerts.ps1`. It asks for the bot token, finds the chat id, writes `.env`, and sends a real test alert. The alert names the DAG, the task, the date and the log link. Every task has retries, so the alert means it failed every retry.
 2. Open the task log in Airflow. Every job logs JSON lines with `stage`, `run_date`, row counts and seconds.
 3. Use the table below, fix the cause, then *Clear* the failed task. The downstream tasks run again by themselves.
 
