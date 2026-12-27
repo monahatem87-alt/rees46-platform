@@ -6,19 +6,22 @@ lake, cleans them with Spark, models them as a star schema in SQL Server with
 dbt, and serves them to a Power BI dashboard. Airflow orchestrates every step,
 and a Kafka stream replays live events.
 
-> Status: **Day 5 of 9** — one-command environment (day 1), daily raw
+> Status: **Day 6 of 9** — one-command environment (day 1), daily raw
 > ingestion into HDFS with metrics and watermarks (day 2), the silver layer
 > with quality rules, quarantine and schema evolution (day 3), and the SQL
 > Server warehouse with a dbt star schema and 50 data tests (day 4), and
-> monitoring, a quarantine demo and incremental gold for speed (day 5).
+> monitoring, a quarantine demo and incremental gold for speed (day 5), and
+> a live path with Kafka and Spark Structured Streaming (day 6).
 
 ## The business problem
 
 An online multi-category store wants to know where shoppers drop out of the
 buying journey and what drives revenue. The pipeline answers three questions:
 
-1. **Funnel:** what share of views turn into carts, and of carts into
-   purchases, and how does that differ by category?
+1. **Funnel:** what share of views turn into purchases, and how does that
+   differ by category? (Cart events are incomplete in the source for some
+   categories, so cart rates are shown only with that note; see
+   [docs/data.md](docs/data.md#known-data-issues).)
 2. **Revenue drivers:** which brands and categories bring the most revenue?
 3. **Timing and missed demand:** at which hours and days do people buy, and
    which products are viewed a lot but rarely bought?
@@ -202,7 +205,7 @@ docker exec -i hive beeline -u jdbc:hive2://localhost:10000/ -f /dev/stdin < sql
 A rerun of a day replaces that day in silver, in the HDFS quarantine and in
 `quarantine.events_rejected`, so nothing is ever counted twice.
 
-Unit tests (34 tests, including one per quality rule, the schema-evolution case, the event key, the quality demo file and dbt results):
+Unit tests (38 tests, including one per quality rule, the schema-evolution case, the event key, the quality demo file and dbt results):
 `docker compose exec spark-master python -m pytest -q`
 
 ## Day 4: the warehouse and the star schema (one step at a time)
@@ -351,6 +354,80 @@ identical to a full rebuild (checked with a checksum of every table). See [docs/
 
 A full rebuild is still possible by hand: `dbt build --full-refresh`.
 
+## Day 6: live events with Kafka and Spark Structured Streaming (one step at a time)
+
+The batch pipeline loads October day by day. Day 6 adds a **streaming path** next to it:
+a producer replays one October day into Kafka as live events, and a Spark Structured
+Streaming job cleans them and updates per-minute numbers in SQL Server every 10 seconds.
+
+```
+landing day ──> rees46_stream_producer ──> Kafka rees46.events (3 partitions)
+                                               │
+                                   stream-processor (Spark Structured Streaming)
+                                   ├── HDFS /data/rees46/stream/events/batch_id=N     (Parquet)
+                                   ├── HDFS /data/rees46/stream/quarantine/batch_id=N
+                                   ├── SQL Server stream.event_metrics_minute          (per minute, event type)
+                                   ├── SQL Server quarantine.stream_events_rejected
+                                   └── SQL Server ops.stream_batches / ops.v_stream_health
+```
+
+Each step ends with one check.
+
+**Step 1. Put the day 6 files in the project folder** (keep your `.env`), then:
+```
+docker compose up -d
+```
+*Check:* `sqlserver-init` is `Exited (0)`, and Airflow shows the new DAG `rees46_stream_producer`. Switch it on.
+
+**Step 2. Start the streaming job** (it keeps running until you stop it):
+```
+docker compose --profile streaming up -d stream-processor
+```
+*Check:* after about 30 seconds, `docker logs stream-processor` shows a line with `"msg": "stream started"`.
+
+**Step 3. Send live events.** In Airflow, *Trigger DAG w/ config* on `rees46_stream_producer`, keep the defaults
+(day `2019-10-31`, 200 events per second, 60,000 events, so about 5 minutes).
+*Check:* while it runs, this query in SSMS shows new minutes and growing numbers every 10 seconds:
+```sql
+SELECT TOP 12 * FROM rees46_dw.stream.event_metrics_minute ORDER BY window_start DESC, event_type;
+```
+
+**Step 4. Look at the stream's health and quarantine:**
+```sql
+SELECT * FROM rees46_dw.ops.v_stream_health ORDER BY minute DESC;
+SELECT reject_reason, COUNT(*) AS n FROM rees46_dw.quarantine.stream_events_rejected GROUP BY reject_reason;
+```
+*Check:* `rows_per_sec` is about 200, `avg_latency_sec` (Kafka to SQL Server) is a few seconds,
+and the quarantine has about 0.2% of the events with 4 reasons (the producer breaks them on purpose).
+
+**Step 5. Prove nothing is lost or counted twice after a crash.** Trigger the producer again, and while it runs:
+```
+docker compose restart stream-processor
+```
+*Check:* when the producer task is green, open its log and note `sent` and `duplicate`. Then
+```sql
+SELECT SUM(rows_in) FROM rees46_dw.ops.stream_batches;
+```
+equals the total `sent - duplicate` of all producer runs: the job restarted from its checkpoint, did not skip
+anything, and the duplicate messages were dropped.
+
+**Step 6. Stop the streaming job** when you are done (it uses about 1 GB):
+```
+docker compose stop stream-processor
+```
+*Check:* `docker compose ps` no longer lists `stream-processor` as running.
+
+### How the streaming job works (`jobs/stream/`)
+
+| Piece | What it does |
+| --- | --- |
+| `producer.py` | Reads the first N events of a landing day in time order (without loading the whole day), sends one JSON message per event at a fixed rate. Key = `user_id`, so a user's events stay in order in one partition. `event_time` = time of sending; the 2019 time is kept as `original_event_time`. Idempotent Kafka producer (`acks=all`) |
+| Bad and duplicate messages | `bad_rate` (default 0.2%) breaks a message in one of 4 ways; `dup_rate` (0.2%) sends a message twice |
+| `processor.py` | Kafka source, 10-second micro-batches (`maxOffsetsPerTrigger` 20,000). Same typing and quality rules as the silver layer (without `wrong_day`). `dropDuplicatesWithinWatermark` on `event_id` with a 2-minute watermark on the Kafka time |
+| Exactly-once results | The checkpoint on HDFS stores the Kafka offsets of every batch. A replayed batch overwrites its own Parquet folder, and its SQL Server part is skipped because its `batch_id` is already in `ops.stream_batches` (same transaction as the minute numbers) |
+| Resources | Driver 512 MB in its own container, one executor of 768 MB and 1 core, so the daily batch jobs still fit on the worker |
+| `sql/hive/03_stream_tables.sql` | Optional Hive table over the streaming Parquet |
+
 ## Memory budget
 
 Measured on the test machine with everything idle (Hive off):
@@ -365,6 +442,7 @@ Measured on the test machine with everything idle (Hive off):
 | spark-master + spark-worker | ~450 MB (+ executors while a job runs, `SPARK_WORKER_MEMORY`) |
 | postgres | ~50 MB |
 | hive (optional) | ~820 MB |
+| stream-processor (optional) | ~490 MB, plus its executor on the worker (~500 MB) |
 | **Total idle** | **about 3.6 GB** (about 6 GB while a Spark job runs) |
 
 All limits live in `.env`. On a machine with less memory, lower
@@ -393,16 +471,21 @@ All limits live in `.env`. On a machine with less memory, lower
 | Own `value_between` test instead of dbt packages | `dbt deps` would need internet in the container; one small macro is enough | dbt_utils / dbt_expectations, Great Expectations |
 | Incremental dims and sessions (recompute only touched keys) | The run time no longer grows with the data, and the result equals a full rebuild | Full rebuild every run (day 4 version, kept as the "before" measurement) |
 | Run history in SQL Server (`ops.*`) | Metrics, dbt results and timings sit next to the data and can go into Power BI | Prometheus + Grafana (more containers) |
+| Streaming (of streaming / CDC / lakehouse) | The data is a click stream, so a live path fits it best; Kafka is already in the stack | CDC from SQL Server, Delta Lake |
+| Micro-batches with `foreachBatch` | Lets one batch write Parquet, quarantine rows and an idempotent SQL Server transaction together | Separate streaming sinks per output |
+| Producer replays real October rows | Realistic values and mix of events without a second dataset | Random fake events |
 | All secrets in `.env` | Never hardcoded; `.env` is git-ignored | Azure Key Vault (planned extra) |
 
 ## Project structure
 
 ```
 airflow/dags/          DAGs: platform_smoke_test, rees46_prepare_landing, rees46_daily_pipeline,
-                       rees46_perf_snapshot, rees46_quality_demo (+ _cleanup), rees46_alert_test
+                       rees46_perf_snapshot, rees46_quality_demo (+ _cleanup), rees46_alert_test,
+                       rees46_stream_producer
 airflow/dags/common/   shared DAG code (Telegram alert callback)
 jobs/                  Spark jobs; jobs/common = session, JDBC, HDFS, logging helpers;
-                       jobs/ingest = raw ingestion; jobs/silver = cleaning rules (unit-tested)
+                       jobs/ingest = raw ingestion; jobs/silver = cleaning rules (unit-tested);
+                       jobs/stream = Kafka producer and Structured Streaming job
 sql/hive/              optional Hive tables over raw and silver
 dbt/                   dbt project: staging views, gold star schema, seeds, tests (credentials from env)
 docs/erd.md            star schema diagram (Mermaid) and grain of each table
@@ -434,7 +517,7 @@ data/                  local downloads (git-ignored)
 | 3 | Silver: cleaning, quarantine, schema evolution, unit tests ✅ |
 | 4 | Warehouse: incremental load to SQL Server, dbt star schema + tests, ERD ✅ |
 | 5 | Monitoring (dbt results, quality view, alert test), quarantine demo, performance before/after ✅ |
-| 6 | Streaming: Kafka producer + Spark Structured Streaming |
+| 6 | Streaming: Kafka producer + Spark Structured Streaming ✅ |
 | 7 | Power BI dashboard, dbt docs lineage, performance before/after |
 | 8 | CI (GitHub Actions), full README, runbook |
 | 9 | Demo rehearsal; extras (Azure + Terraform, SSIS comparison) if time allows |

@@ -69,11 +69,14 @@ def standardize(df: DataFrame) -> DataFrame:
 
 
 # ---------------------------------------------------------------- validation
-def rejection_reason(expected_date: str) -> Column:
-    """First rule a row breaks, or null when the row is valid."""
+def rejection_reason(expected_date: str | None) -> Column:
+    """First rule a row breaks, or null when the row is valid.
+    expected_date=None (streaming) skips the wrong_day rule: live events have no fixed day."""
+    rule = F.when(F.col("event_ts").isNull(), "bad_event_time")
+    if expected_date is not None:
+        rule = rule.when(F.to_date("event_ts").cast("string") != F.lit(expected_date), "wrong_day")
     return (
-        F.when(F.col("event_ts").isNull(), "bad_event_time")
-        .when(F.to_date("event_ts").cast("string") != F.lit(expected_date), "wrong_day")
+        rule
         .when(F.col("event_type").isNull() | ~F.col("event_type").isin(VALID_EVENT_TYPES), "bad_event_type")
         .when(F.col("product_id").isNull(), "missing_product_id")
         .when(F.col("user_id").isNull(), "missing_user_id")
@@ -83,7 +86,7 @@ def rejection_reason(expected_date: str) -> Column:
     )
 
 
-def split_valid_rejected(df: DataFrame, expected_date: str) -> tuple[DataFrame, DataFrame]:
+def split_valid_rejected(df: DataFrame, expected_date: str | None) -> tuple[DataFrame, DataFrame]:
     tagged = df.withColumn("reject_reason", rejection_reason(expected_date))
     valid = tagged.where(F.col("reject_reason").isNull()).drop("reject_reason")
     rejected = tagged.where(F.col("reject_reason").isNotNull())

@@ -180,5 +180,66 @@ FROM ops.task_durations
 GROUP BY logical_date;
 GO
 
+-- Day 6: streaming (jobs/stream/processor.py)
+IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'stream')
+    EXEC(N'CREATE SCHEMA stream');
+GO
+
+IF OBJECT_ID(N'stream.event_metrics_minute') IS NULL
+CREATE TABLE stream.event_metrics_minute (
+    window_start  DATETIME2(0)  NOT NULL,
+    event_type    VARCHAR(10)   NOT NULL,
+    events        BIGINT        NOT NULL,
+    revenue_usd   DECIMAL(18,2) NOT NULL,
+    last_kafka_ts DATETIME2(3)  NULL,
+    updated_at    DATETIME2(0)  NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT pk_event_metrics_minute PRIMARY KEY (window_start, event_type)
+);
+GO
+
+IF OBJECT_ID(N'quarantine.stream_events_rejected') IS NULL
+CREATE TABLE quarantine.stream_events_rejected (
+    batch_id       BIGINT        NOT NULL,
+    reject_reason  NVARCHAR(50)  NOT NULL,
+    event_id       NVARCHAR(100) NULL,
+    event_time     NVARCHAR(100) NULL,
+    event_type     NVARCHAR(100) NULL,
+    product_id     BIGINT        NULL,
+    user_id        BIGINT        NULL,
+    price          DECIMAL(12,2) NULL,
+    kafka_ts       DATETIME2(3)  NULL,
+    quarantined_at DATETIME2(0)  NOT NULL DEFAULT SYSUTCDATETIME()
+);
+GO
+
+IF OBJECT_ID(N'ops.stream_batches') IS NULL
+CREATE TABLE ops.stream_batches (
+    query_name      NVARCHAR(50)  NOT NULL,
+    batch_id        BIGINT        NOT NULL,
+    rows_in         BIGINT        NOT NULL,
+    rows_valid      BIGINT        NOT NULL,
+    rows_rejected   BIGINT        NOT NULL,
+    min_kafka_ts    DATETIME2(3)  NULL,
+    max_kafka_ts    DATETIME2(3)  NULL,
+    avg_latency_sec DECIMAL(10,2) NULL,
+    processed_at    DATETIME2(3)  NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT pk_stream_batches PRIMARY KEY (query_name, batch_id)
+);
+GO
+
+-- Stream health, one row per minute of processing: throughput, rejects and latency
+CREATE OR ALTER VIEW ops.v_stream_health AS
+SELECT
+    DATEADD(minute, DATEDIFF(minute, 0, processed_at), 0)      AS minute,
+    COUNT(*)                                                   AS batches,
+    SUM(rows_in)                                               AS rows_in,
+    SUM(rows_rejected)                                         AS rows_rejected,
+    CAST(SUM(rows_in) / 60.0 AS DECIMAL(10,1))                 AS rows_per_sec,
+    CAST(AVG(avg_latency_sec) AS DECIMAL(10,2))                AS avg_latency_sec,
+    MAX(avg_latency_sec)                                       AS max_latency_sec
+FROM ops.stream_batches
+GROUP BY DATEADD(minute, DATEDIFF(minute, 0, processed_at), 0);
+GO
+
 PRINT 'Warehouse ready';
 GO

@@ -18,6 +18,26 @@
   and written here).
 - If the laptop struggles: use `% 10 == 0` (about 10% of users, about 4 million rows).
 
+## Known data issues
+
+**Cart events are incomplete in the source.** In the real October sample, some categories
+have far fewer `cart` events than `purchase` events, which is impossible in a real
+view -> cart -> purchase journey. Examples from `gold.agg_daily_category_funnel`
+(whole month, 25% user sample):
+
+| category_l1 | carts | purchases |
+| --- | --- | --- |
+| apparel | 13 | 2,014 |
+| furniture | 617 | 2,053 |
+
+So the store did not log every add-to-cart (or customers could buy without one).
+Consequences in this project:
+- funnel metrics use **view -> purchase** (`view_to_purchase_rate`), which is reliable;
+- cart -> purchase rates per category are never shown without this note;
+- `fct_sessions.reached_cart` means "a cart event was logged", not "the user used the cart";
+- this is a property of the source, not a pipeline error: the quarantine rules do not
+  (and should not) reject a purchase without a cart.
+
 ## Measured numbers (fill in on days 2 and 3)
 
 | Layer | Rows | Size |

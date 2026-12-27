@@ -103,6 +103,8 @@ models:
           - value_between:
               arguments: {min_value: 0}
               config: {where: "{% if var('run_date') %}date_key >= {{ var('run_date') | string | replace('-', '') }} - 1{% else %}1 = 1{% endif %}"}
+      - name: reached_cart
+        description: 1 if a cart event was logged in the session. The source misses many cart events, so this undercounts cart use.
       - name: converted
         data_tests:
           - accepted_values:
@@ -110,7 +112,11 @@ models:
               config: {where: "{% if var('run_date') %}date_key >= {{ var('run_date') | string | replace('-', '') }} - 1{% else %}1 = 1{% endif %}"}
 
   - name: agg_daily_category_funnel
-    description: Daily funnel per top-level category (dashboard table)
+    description: >
+      Daily funnel per top-level category (dashboard table). Cart events are incomplete
+      in the source for some categories (for example apparel: 13 carts vs 2,014 purchases
+      in October), so use view_to_purchase_rate; carts / purchases per category need a note
+      (docs/data.md, Known data issues).
     columns:
       - name: date_key
         data_tests:

@@ -3,6 +3,8 @@
 #   docker compose up -d --build
 # Optional Hive (HiveServer2 over the HDFS files):
 #   docker compose --profile hive up -d
+# Optional streaming consumer (Kafka -> Spark Structured Streaming):
+#   docker compose --profile streaming up -d stream-processor
 
 x-hadoop: &hadoop
   image: ${HADOOP_IMAGE}
@@ -314,6 +316,34 @@ services:
       spark-worker:
         condition: service_started
       datanode:
+        condition: service_started
+
+  # ---------------- Optional: streaming (profile "streaming") ----------------
+  # Spark Structured Streaming: Kafka -> HDFS + SQL Server, runs until stopped.
+  # Same image as Airflow (Python, Java, Spark client, ODBC driver); it is the
+  # streaming job's driver. Start: docker compose --profile streaming up -d stream-processor
+  stream-processor:
+    <<: *airflow
+    container_name: stream-processor
+    hostname: stream-processor
+    profiles: ["streaming"]
+    entrypoint: ["bash", "/opt/project/scripts/spark_submit.sh", "jobs/stream/processor.py"]
+    command: []
+    environment:
+      <<: *airflow-env
+      # Small on purpose: leaves room on the worker for the daily batch jobs
+      SPARK_DRIVER_MEMORY: 512m
+      SPARK_EXECUTOR_MEMORY: 768m
+      SPARK_CORES_MAX: "1"
+      STREAM_TRIGGER_SECONDS: "10"
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      sqlserver-init:
+        condition: service_completed_successfully
+      hdfs-init:
+        condition: service_completed_successfully
+      spark-worker:
         condition: service_started
 
   # ---------------- Optional: Hive (profile "hive") ----------------
