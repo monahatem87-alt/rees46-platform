@@ -13,8 +13,6 @@ import argparse
 import os
 import time
 
-from pyspark.sql import functions as F
-
 from jobs.common.sampling import add_event_date, sample_users
 from jobs.common.schemas import REES46_EVENTS_SCHEMA
 from jobs.common.spark_utils import get_logger, get_spark, log_event

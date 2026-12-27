@@ -1,0 +1,4 @@
+# Tests and lint (CI job "tests"). Unit tests also need Java 17 for local Spark.
+-r requirements.txt
+pytest==8.3.4
+ruff==0.8.4

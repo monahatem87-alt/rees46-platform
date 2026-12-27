@@ -1,0 +1,2 @@
+# dbt for the warehouse models (CI job "dbt"; the Airflow image installs the same in /opt/dbt-venv).
+dbt-sqlserver[pyodbc]==1.12.3

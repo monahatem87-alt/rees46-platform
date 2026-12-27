@@ -48,7 +48,7 @@ flowchart LR
     QH --> Q
     SE -- "silver_to_warehouse<br/>Spark JDBC, per day" --> ST
     SF --> ST
-    ST -- "dbt_build<br/>incremental, 50+ tests" --> G
+    ST -- "dbt_build<br/>incremental, 48 tests" --> G
     G -- dbt --> BI
     BI --> PBI
     G --> ST2
