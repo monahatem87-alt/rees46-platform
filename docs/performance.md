@@ -17,17 +17,34 @@ SELECT * FROM rees46_dw.ops.v_perf_by_task ORDER BY task_id, label;
 SELECT * FROM rees46_dw.ops.v_perf_by_day  ORDER BY logical_date;
 ```
 
-## Results on the real data (mona's laptop, 10.6 M events)
+## Results on the real data (mona's laptop, 10.6 M events, 31 runs each)
 
-| Measure | Before | After | Change |
-| --- | --- | --- | --- |
-| `dbt_build`, average per day (s) | | | |
-| `dbt_build`, day 31 (s) | | | |
-| Whole run, average per day (s) | | | |
-| Whole run, slowest day (s) | | | |
-| Whole October (min) | | | |
+Seconds per daily run, from `ops.v_perf_by_task` (before: taken 2026-12-27 from the day 4
+runs of 2026-12-24; after: the day 5 rerun of 2026-12-27).
 
-Seen before the change: a run took about 1:05 on the first days and about 2:10 at the end of the month.
+| Task | Before avg | Before min | Before max | After avg | After min | After max | Avg change |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `dbt_build` | 36.34 | 12.41 | 64.87 | 17.14 | 14.43 | 22.47 | **-53%** |
+| Whole run | 88.63 | 61.38 | 136.24 | 71.42 | 63.94 | 87.88 | **-19%** |
+| `raw_to_silver` (unchanged) | 23.87 | 21.79 | 27.50 | 24.00 | 22.13 | 27.89 | 0% |
+| `silver_to_warehouse` (unchanged) | 19.27 | 17.06 | 22.74 | 20.08 | 18.40 | 22.70 | +4% |
+| `ingest_events` (unchanged) | 1.85 | 0.88 | 3.54 | 1.92 | 1.12 | 3.64 | |
+| `ingest_fx` (unchanged) | 1.47 | 0.63 | 20.48 | 2.18 | 0.52 | 15.79 | |
+
+- The slowest day of `dbt_build` went from 64.87 s to 22.47 s (-65%), and the slowest whole
+  run from 136.24 s to 87.88 s (-35%).
+- Before, `dbt_build` grew from about 12 s on the first day to about 65 s at the end of the
+  month (it rebuilt everything); after, it stays between 14 and 22 s.
+- All of October: about 31 x 88.6 s = 46 min before, 31 x 71.4 s = 37 min after.
+- The tasks that did not change (ingestion, silver, warehouse load) stay within a few percent,
+  which shows the two measurements are comparable.
+
+Note on how the "before" rows were kept: they were overwritten once by mistake (a second
+snapshot with the label "before"), then restored from Airflow's `task_instance_history` by the
+DAG `rees46_perf_restore_before`, which only writes when the restored task numbers match the
+original ones exactly. The per-day `__whole_run__` values are rebuilt from the task times
+(state `reconstructed`, within about 1 s of the original per run); the averages above are the
+original ones. `rees46_perf_snapshot` now refuses to overwrite a saved label.
 
 ## Results in the development sandbox (synthetic data, 10.7 M events over 31 days)
 

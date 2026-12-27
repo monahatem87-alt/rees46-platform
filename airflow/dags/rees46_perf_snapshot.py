@@ -1,8 +1,9 @@
 """Copies the run times of rees46_daily_pipeline from Airflow into ops.task_durations,
 under a label ("before" or "after" a change), for the performance comparison.
 
-Trigger with config {"label": "before"} (or "after"). The same label is replaced
-when it is taken again. Compare in SQL Server with ops.v_perf_by_task and ops.v_perf_by_day.
+Trigger with config {"label": "before"} (or "after"). A label that is already saved
+is NOT replaced (the task fails and says so), unless you also set "replace": true.
+Compare in SQL Server with ops.v_perf_by_task and ops.v_perf_by_day.
 """
 from datetime import datetime
 
@@ -19,6 +20,13 @@ PIPELINE = "rees46_daily_pipeline"
 
 def _snapshot(params, **_):
     label = params["label"]
+    with warehouse.connect() as conn:
+        existing = conn.cursor().execute(
+            "SELECT COUNT(*) FROM ops.task_durations WHERE label = ?", label).fetchone()[0]
+    if existing and not params.get("replace"):
+        raise RuntimeError(
+            f"Label '{label}' is already saved ({existing} rows), nothing was changed. "
+            f"Pick the other label, or trigger again with replace = true to overwrite it on purpose.")
     rows = []
     with create_session() as session:
         runs = (session.query(DagRun)
@@ -51,7 +59,10 @@ with DAG(
     start_date=datetime(2026, 12, 1),
     schedule=None,
     catchup=False,
-    params={"label": Param("before", type="string", enum=["before", "after"])},
+    params={
+        "label": Param("after", type="string", enum=["before", "after"]),
+        "replace": Param(False, type="boolean", description="overwrite a label that is already saved"),
+    },
     tags=["rees46", "performance"],
 ) as dag:
     PythonOperator(task_id="snapshot_durations", python_callable=_snapshot)

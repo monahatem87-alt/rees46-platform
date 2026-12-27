@@ -275,7 +275,8 @@ No new image is needed. The SQL Server init script adds `ops.dbt_results`, `ops.
 *Check:* `docker compose ps -a` shows `sqlserver-init` as `Exited (0)`, and Airflow lists the 4 new DAGs.
 Switch on all 4 with their toggle (new DAGs start paused; they never run on their own, only when you trigger them).
 
-**Step 2. Save the "before" run times.** In Airflow, open `rees46_perf_snapshot`, click *Trigger DAG w/ config*, keep `label` = `before`, and trigger.
+**Step 2. Save the "before" run times.** In Airflow, open `rees46_perf_snapshot`, click *Trigger DAG w/ config*, set `label` = `before`, and trigger.
+(A label that is already saved is never overwritten unless you also tick `replace`. If "before" was overwritten by mistake, `rees46_perf_restore_before` restores it from Airflow's history; see `docs/performance.md`.)
 It copies the October run times (day 4 version, gold rebuilt every day) into `ops.task_durations`.
 *Check:* in SSMS
 ```sql
@@ -290,7 +291,7 @@ docker compose exec airflow-scheduler airflow tasks clear rees46_daily_pipeline 
 Make sure the DAG is switched on.
 *Check:* 31 green runs again (7 tasks each).
 
-**Step 4. Save the "after" run times and compare.** Trigger `rees46_perf_snapshot` again with `label` = `after`.
+**Step 4. Save the "after" run times and compare.** Trigger `rees46_perf_snapshot` again with `label` = `after` (the default).
 ```sql
 SELECT * FROM rees46_dw.ops.v_perf_by_task ORDER BY task_id, label;
 SELECT * FROM rees46_dw.ops.v_perf_by_day ORDER BY logical_date;
@@ -480,7 +481,7 @@ All limits live in `.env`. On a machine with less memory, lower
 
 ```
 airflow/dags/          DAGs: platform_smoke_test, rees46_prepare_landing, rees46_daily_pipeline,
-                       rees46_perf_snapshot, rees46_quality_demo (+ _cleanup), rees46_alert_test,
+                       rees46_perf_snapshot, rees46_perf_restore_before, rees46_quality_demo (+ _cleanup), rees46_alert_test,
                        rees46_stream_producer
 airflow/dags/common/   shared DAG code (Telegram alert callback)
 jobs/                  Spark jobs; jobs/common = session, JDBC, HDFS, logging helpers;
