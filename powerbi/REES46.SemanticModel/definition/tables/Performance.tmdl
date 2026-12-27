@@ -1,0 +1,50 @@
+table Performance
+
+	measure 'Average seconds' = MAX(Performance[avg_sec])
+		formatString: 0.0
+
+	measure 'Slowest seconds' = MAX(Performance[max_sec])
+		formatString: 0.0
+
+	column label
+		dataType: string
+		summarizeBy: none
+		sourceColumn: label
+
+	column task_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: task_id
+
+	column runs
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: runs
+
+	column avg_sec
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: avg_sec
+
+	column min_sec
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: min_sec
+
+	column max_sec
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: max_sec
+
+	partition Performance = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(DwServer, DwDatabase),
+				    Data = Source{[Schema = "bi", Item = "v_performance"]}[Data]
+				in
+				    Data

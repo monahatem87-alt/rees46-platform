@@ -1,0 +1,41 @@
+version: 2
+
+# Shows the dashboard at the end of the dbt lineage graph (dbt docs).
+exposures:
+  - name: rees46_dashboard
+    label: REES46 business dashboard
+    type: dashboard
+    maturity: medium
+    url: http://localhost:8501
+    description: >
+      Streamlit dashboard (docker compose service "dashboard") answering the three business
+      questions: funnel by category, revenue drivers, timing and missed demand; plus data
+      quality, performance and the live stream.
+    depends_on:
+      - ref('agg_daily_category_funnel')
+      - ref('agg_daily_product')
+      - ref('agg_hourly_activity')
+      - ref('fct_sessions')
+      - ref('dim_product')
+      - ref('dim_date')
+    owner:
+      name: mona
+
+  - name: rees46_power_bi
+    label: REES46 Power BI report
+    type: dashboard
+    maturity: medium
+    description: Power BI project in powerbi/ (imports the bi views).
+    depends_on:
+      - ref('v_kpi')
+      - ref('v_session_funnel')
+      - ref('v_category_funnel')
+      - ref('v_category_revenue')
+      - ref('v_brand_revenue')
+      - ref('v_daily_revenue')
+      - ref('v_hourly_purchases')
+      - ref('v_missed_demand')
+      - ref('v_quality')
+      - ref('v_performance')
+    owner:
+      name: mona

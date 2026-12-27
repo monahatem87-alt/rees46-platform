@@ -70,3 +70,14 @@ run's day and comparing with the row already in the table (`latest_event_ts`) re
 The work of a daily run now depends on the size of one day, not on the size of the whole
 month, so the run time stays flat as data accumulates. The output is the same: dbt's tests
 and the completeness test (staging rows = fact rows per day) pass in both versions.
+
+## Streaming path (real PC, `scripts\day6.ps1`, 27 December 2026)
+
+| Measure | Value |
+| --- | --- |
+| Micro-batch trigger | every 10 s |
+| Events processed | 18,000 in 5 batches |
+| Average latency, Kafka to SQL Server | 8.86 s |
+| Slowest batch | 20.26 s |
+| Crash test | 6,000 sent while stopped, exactly 6,000 processed after the restart |
+| Resources | driver 512 MB, one executor 768 MB / 1 core, run next to the batch stack |

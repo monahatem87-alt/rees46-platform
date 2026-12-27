@@ -1,0 +1,21 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+ref table KPI
+ref table SessionFunnel
+ref table CategoryFunnel
+ref table CategoryRevenue
+ref table BrandRevenue
+ref table DailyRevenue
+ref table HourlyPurchases
+ref table MissedDemand
+ref table Quality
+ref table Performance

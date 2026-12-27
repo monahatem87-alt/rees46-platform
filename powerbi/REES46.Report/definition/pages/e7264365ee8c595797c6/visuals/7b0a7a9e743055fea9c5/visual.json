@@ -1,0 +1,96 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "7b0a7a9e743055fea9c5",
+  "position": {
+    "x": 20,
+    "y": 70,
+    "z": 1000,
+    "width": 1240,
+    "height": 300,
+    "tabOrder": 1000
+  },
+  "visual": {
+    "visualType": "pivotTable",
+    "query": {
+      "queryState": {
+        "Rows": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "HourlyPurchases"
+                    }
+                  },
+                  "Property": "day_name"
+                }
+              },
+              "queryRef": "HourlyPurchases.day_name",
+              "nativeQueryRef": "day_name"
+            }
+          ]
+        },
+        "Columns": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "HourlyPurchases"
+                    }
+                  },
+                  "Property": "event_hour"
+                }
+              },
+              "queryRef": "HourlyPurchases.event_hour",
+              "nativeQueryRef": "event_hour"
+            }
+          ]
+        },
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "HourlyPurchases"
+                    }
+                  },
+                  "Property": "Hourly purchases"
+                }
+              },
+              "queryRef": "HourlyPurchases.Hourly purchases",
+              "nativeQueryRef": "Hourly purchases"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Purchases by weekday and hour (UTC)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

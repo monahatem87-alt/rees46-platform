@@ -1,0 +1,73 @@
+table KPI
+
+	measure Events = SUM(KPI[events])
+		formatString: #,0
+
+	measure Users = SUM(KPI[users])
+		formatString: #,0
+
+	measure Sessions = SUM(KPI[sessions])
+		formatString: #,0
+
+	measure Purchases = SUM(KPI[purchases])
+		formatString: #,0
+
+	measure 'Revenue USD' = SUM(KPI[revenue_usd])
+		formatString: $#,0
+
+	measure 'Revenue EUR' = SUM(KPI[revenue_eur])
+		formatString: #,0 €
+
+	measure 'View to purchase' = MAX(KPI[view_to_purchase])
+		formatString: 0.00%
+
+	column events
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: events
+
+	column purchases
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: purchases
+
+	column revenue_usd
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: revenue_usd
+
+	column revenue_eur
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: revenue_eur
+
+	column view_to_purchase
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: view_to_purchase
+
+	column users
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: users
+
+	column sessions
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: sessions
+
+	partition KPI = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(DwServer, DwDatabase),
+				    Data = Source{[Schema = "bi", Item = "v_kpi"]}[Data]
+				in
+				    Data

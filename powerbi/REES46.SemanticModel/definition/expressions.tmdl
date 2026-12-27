@@ -1,0 +1,5 @@
+expression DwServer = "localhost,14330" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 061b189b-e000-5b17-98ca-0fe3411bd929
+
+expression DwDatabase = "rees46_dw" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: f08542c3-1385-5b47-aa77-4a20287f9379

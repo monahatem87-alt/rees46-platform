@@ -1,0 +1,56 @@
+table MissedDemand
+
+	column product_id
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: product_id
+
+	column category_code
+		dataType: string
+		summarizeBy: none
+		sourceColumn: category_code
+
+	column brand
+		dataType: string
+		summarizeBy: none
+		sourceColumn: brand
+
+	column latest_price_usd
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: latest_price_usd
+
+	column views
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: views
+
+	column purchases
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: purchases
+
+	column view_to_purchase
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: view_to_purchase
+
+	column missed_rank
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: missed_rank
+
+	partition MissedDemand = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(DwServer, DwDatabase),
+				    Data = Source{[Schema = "bi", Item = "v_missed_demand"]}[Data]
+				in
+				    Data

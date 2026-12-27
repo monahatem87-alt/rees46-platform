@@ -1,0 +1,162 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "9de912f16bfa520b8529",
+  "position": {
+    "x": 20,
+    "y": 385,
+    "z": 2000,
+    "width": 1240,
+    "height": 320,
+    "tabOrder": 2000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "MissedDemand"
+                    }
+                  },
+                  "Property": "product_id"
+                }
+              },
+              "queryRef": "MissedDemand.product_id",
+              "nativeQueryRef": "product_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "MissedDemand"
+                    }
+                  },
+                  "Property": "category_code"
+                }
+              },
+              "queryRef": "MissedDemand.category_code",
+              "nativeQueryRef": "category_code"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "MissedDemand"
+                    }
+                  },
+                  "Property": "brand"
+                }
+              },
+              "queryRef": "MissedDemand.brand",
+              "nativeQueryRef": "brand"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "MissedDemand"
+                    }
+                  },
+                  "Property": "latest_price_usd"
+                }
+              },
+              "queryRef": "MissedDemand.latest_price_usd",
+              "nativeQueryRef": "latest_price_usd"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "MissedDemand"
+                    }
+                  },
+                  "Property": "views"
+                }
+              },
+              "queryRef": "MissedDemand.views",
+              "nativeQueryRef": "views"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "MissedDemand"
+                    }
+                  },
+                  "Property": "purchases"
+                }
+              },
+              "queryRef": "MissedDemand.purchases",
+              "nativeQueryRef": "purchases"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "MissedDemand"
+                    }
+                  },
+                  "Property": "view_to_purchase"
+                }
+              },
+              "queryRef": "MissedDemand.view_to_purchase",
+              "nativeQueryRef": "view_to_purchase"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "MissedDemand"
+                  }
+                },
+                "Property": "view_to_purchase"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'25 products with 500+ views and the lowest view to purchase rate'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

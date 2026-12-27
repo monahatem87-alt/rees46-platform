@@ -1,0 +1,59 @@
+table CategoryFunnel
+
+	measure 'Category views' = SUM(CategoryFunnel[views])
+		formatString: #,0
+
+	measure 'Category purchases' = SUM(CategoryFunnel[purchases])
+		formatString: #,0
+
+	measure 'Category view to purchase' = DIVIDE([Category purchases], [Category views])
+		formatString: 0.00%
+
+	column category_l1
+		dataType: string
+		summarizeBy: none
+		sourceColumn: category_l1
+
+	column views
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: views
+
+	column carts
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: carts
+
+	column purchases
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: purchases
+
+	column revenue_usd
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: revenue_usd
+
+	column view_to_purchase
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: view_to_purchase
+
+	column cart_data_incomplete
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cart_data_incomplete
+
+	partition CategoryFunnel = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(DwServer, DwDatabase),
+				    Data = Source{[Schema = "bi", Item = "v_category_funnel"]}[Data]
+				in
+				    Data

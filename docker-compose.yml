@@ -318,6 +318,26 @@ services:
       datanode:
         condition: service_started
 
+  # ---------------- Dashboard (Streamlit) ----------------
+  # http://localhost:${DASHBOARD_PORT}: the three business questions, data quality,
+  # performance and the live stream. Reads SQL Server only, as the ETL login.
+  dashboard:
+    build: ./docker/dashboard
+    image: rees46/dashboard:1.0
+    container_name: dashboard
+    environment:
+      DW_HOST: sqlserver
+      DW_PORT: "1433"
+      DW_DATABASE: ${DW_DATABASE}
+      DW_USER: ${DW_USER}
+      DW_PASSWORD: ${DW_PASSWORD}
+    ports:
+      - "${DASHBOARD_PORT:-8501}:8501"
+    depends_on:
+      sqlserver-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   # ---------------- Optional: streaming (profile "streaming") ----------------
   # Spark Structured Streaming: Kafka -> HDFS + SQL Server, runs until stopped.
   # Same image as Airflow (Python, Java, Spark client, ODBC driver); it is the

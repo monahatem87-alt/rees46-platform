@@ -205,7 +205,7 @@ docker exec -i hive beeline -u jdbc:hive2://localhost:10000/ -f /dev/stdin < sql
 A rerun of a day replaces that day in silver, in the HDFS quarantine and in
 `quarantine.events_rejected`, so nothing is ever counted twice.
 
-Unit tests (38 tests, including one per quality rule, the schema-evolution case, the event key, the quality demo file and dbt results):
+Unit tests (42 tests, including one per quality rule, the schema-evolution case, the event key, the quality demo file and dbt results):
 `docker compose exec spark-master python -m pytest -q`
 
 ## Day 4: the warehouse and the star schema (one step at a time)
@@ -426,6 +426,15 @@ docker compose stop stream-processor
 ```
 *Check:* `docker compose ps` no longer lists `stream-processor` as running.
 
+### Results on the real PC (`scripts\day6.ps1`, 27 December 2026)
+
+| Check | Result |
+| --- | --- |
+| Live events processed | 18,000 in 5 micro-batches, none lost |
+| Rejected into `quarantine.stream_events_rejected` | 39 (bad_event_time 8, bad_event_type 7, missing_product_id 11, negative_price 13) |
+| Latency, Kafka to SQL Server | 8.86 s on average, 20.26 s for the slowest batch |
+| Crash test (job stopped, 6,000 events sent, job started again) | exactly 6,000 processed after the restart: nothing lost, nothing counted twice |
+
 ### How the streaming job works (`jobs/stream/`)
 
 | Piece | What it does |
@@ -436,6 +445,49 @@ docker compose stop stream-processor
 | Exactly-once results | The checkpoint on HDFS stores the Kafka offsets of every batch. A replayed batch overwrites its own Parquet folder, and its SQL Server part is skipped because its `batch_id` is already in `ops.stream_batches` (same transaction as the minute numbers) |
 | Resources | Driver 512 MB in its own container, one executor of 768 MB and 1 core, so the daily batch jobs still fit on the worker |
 | `sql/hive/03_stream_tables.sql` | Optional Hive table over the streaming Parquet |
+
+## Day 7: dashboards and lineage (one command)
+
+Day 7 answers the three business questions on two dashboards and adds lineage documentation:
+
+- **Power BI** (`powerbi/REES46.pbip`): a ready-made report with 4 pages. The steps are in `docs/powerbi.md`.
+- **Streamlit** (http://localhost:8501): a web dashboard that is part of the Docker stack, so it starts with everything else. It also has a live stream tab.
+- **dbt docs** (`docs/dbt_docs.html`): the lineage graph inside the warehouse, from `staging.events` to both dashboards. It is one HTML file.
+- **`docs/lineage.md`**: lineage from end to end, from the Kaggle file to the dashboards, including the streaming path.
+
+| Business question | Where it is answered |
+|---|---|
+| 1. Where do shoppers drop off between viewing and buying? | session funnel + view to purchase rate by category |
+| 2. Which categories and brands bring the revenue? | top 15 categories and brands, revenue per day |
+| 3. When do people buy, and which popular products do not sell? | weekday × hour matrix, 25 products with 500+ views and the lowest view to purchase rate |
+
+Cart events are incomplete in the source (some categories show more purchases than carts, see `docs/data.md`). That is why the funnel compares categories by **view to purchase**.
+
+**One command.** Put the day 7 files in the project folder (keep your `.env`), then run in PowerShell from the project folder:
+```
+powershell -ExecutionPolicy Bypass -File scripts\day7.ps1
+```
+
+It takes about 5 minutes and prints PASS or FAIL for each part:
+
+1. Starts the stack and builds the dashboard container.
+2. Builds the new dbt models (2 gold tables + 10 `bi` views).
+3. Checks that every view has rows.
+4. Writes `docs/dbt_docs.html`.
+5. Checks the dashboard.
+6. Opens the dashboard, the dbt docs and the Power BI report.
+
+In Power BI, log in with Database, `dw_etl`, and the `DW_PASSWORD` from `.env`. Then click Refresh.
+
+### How the dashboards get their data
+
+| Piece | What it does |
+| --- | --- |
+| `gold.agg_daily_product`, `gold.agg_hourly_activity` | New incremental aggregates (per product per day, per hour per event type), so a dashboard never scans the 10M-row fact |
+| `bi.*` views (`dbt/models/bi/`) | One small view per visual (1 to 168 rows). Power BI imports them in seconds, and the business logic stays in dbt, where it is tested and versioned |
+| `dbt/models/exposures.yml` | Declares both dashboards, so the dbt lineage graph ends at the dashboards |
+| `powerbi/build_pbip.py` | Writes the Power BI project (TMDL model + PBIR report) from one description, so the report is code, reviewed and versioned like the rest. `tests/test_powerbi.py` checks that every visual and measure names a real column |
+| `docker/dashboard/app.py` | Streamlit app. It reads the gold tables with the DW login from `.env`, and caches queries for 10 minutes |
 
 ## Memory budget
 
@@ -452,6 +504,7 @@ Measured on the test machine with everything idle (Hive off):
 | postgres | ~50 MB |
 | hive (optional) | ~820 MB |
 | stream-processor (optional) | ~490 MB, plus its executor on the worker (~500 MB) |
+| dashboard (Streamlit) | ~50 MB idle |
 | **Total idle** | **about 3.6 GB** (about 6 GB while a Spark job runs) |
 
 All limits live in `.env`. On a machine with less memory, lower
@@ -483,6 +536,9 @@ All limits live in `.env`. On a machine with less memory, lower
 | Streaming (of streaming / CDC / lakehouse) | The data is a click stream, so a live path fits it best; Kafka is already in the stack | CDC from SQL Server, Delta Lake |
 | Micro-batches with `foreachBatch` | Lets one batch write Parquet, quarantine rows and an idempotent SQL Server transaction together | Separate streaming sinks per output |
 | Producer replays real October rows | Realistic values and mix of events without a second dataset | Random fake events |
+| Power BI imports small `bi` views | Measures stay simple, refresh takes seconds, and the logic is tested in dbt instead of hidden in DAX | DirectQuery on the 10M-row fact, logic in Power Query |
+| Power BI project (PBIP) generated by a script | Text files that git can diff, and they can be rebuilt with one command | A binary `.pbix` file built by hand |
+| A second dashboard in Streamlit | Runs inside Docker with the rest (the one-command rule), works on any OS, and shows the live stream | Power BI only (Windows only, outside the stack), Superset (much heavier) |
 | All secrets in `.env` | Never hardcoded; `.env` is git-ignored | Azure Key Vault (planned extra) |
 
 ## Project structure
@@ -499,6 +555,11 @@ sql/hive/              optional Hive tables over raw and silver
 dbt/                   dbt project: staging views, gold star schema, seeds, tests (credentials from env)
 docs/erd.md            star schema diagram (Mermaid) and grain of each table
 docs/performance.md    before/after run times
+docs/lineage.md        lineage from end to end (Mermaid); docs/dbt_docs.html = dbt docs (generated)
+docs/powerbi.md        open the Power BI report, or build it by hand
+powerbi/               Power BI project (REES46.pbip) and its generator build_pbip.py
+docker/dashboard/      Streamlit dashboard
+scripts/day6.ps1, day7.ps1   one-command runs with PASS/FAIL (Windows PowerShell)
 docker/                Dockerfiles, Hadoop config, SQL Server init script
 scripts/spark_submit.sh   submits a job from Airflow to the Spark cluster
 docs/data.md           sources, licences and sampling method
@@ -527,6 +588,6 @@ data/                  local downloads (git-ignored)
 | 4 | Warehouse: incremental load to SQL Server, dbt star schema + tests, ERD ✅ |
 | 5 | Monitoring (dbt results, quality view, alert test), quarantine demo, performance before/after ✅ |
 | 6 | Streaming: Kafka producer + Spark Structured Streaming ✅ |
-| 7 | Power BI dashboard, dbt docs lineage, performance before/after |
+| 7 | Power BI + Streamlit dashboards, dbt docs lineage, performance before/after ✅ |
 | 8 | CI (GitHub Actions), full README, runbook |
 | 9 | Demo rehearsal; extras (Azure + Terraform, SSIS comparison) if time allows |

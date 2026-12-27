@@ -1,0 +1,96 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "1b0c532f48a85273b670",
+  "position": {
+    "x": 650,
+    "y": 70,
+    "z": 2000,
+    "width": 610,
+    "height": 380,
+    "tabOrder": 2000
+  },
+  "visual": {
+    "visualType": "clusteredBarChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "BrandRevenue"
+                    }
+                  },
+                  "Property": "brand"
+                }
+              },
+              "queryRef": "BrandRevenue.brand",
+              "nativeQueryRef": "brand"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "BrandRevenue"
+                    }
+                  },
+                  "Property": "Brand revenue USD"
+                }
+              },
+              "queryRef": "BrandRevenue.Brand revenue USD",
+              "nativeQueryRef": "Brand revenue USD"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Measure": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "BrandRevenue"
+                  }
+                },
+                "Property": "Brand revenue USD"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Top 15 brands by revenue (USD)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

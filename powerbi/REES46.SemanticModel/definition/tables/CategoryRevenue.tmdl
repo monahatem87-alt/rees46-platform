@@ -1,0 +1,41 @@
+table CategoryRevenue
+
+	measure 'Category revenue USD' = SUM(CategoryRevenue[revenue_usd])
+		formatString: $#,0
+
+	column category_l1
+		dataType: string
+		summarizeBy: none
+		sourceColumn: category_l1
+
+	column category
+		dataType: string
+		summarizeBy: none
+		sourceColumn: category
+
+	column purchases
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: purchases
+
+	column revenue_usd
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: revenue_usd
+
+	column revenue_rank
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: revenue_rank
+
+	partition CategoryRevenue = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(DwServer, DwDatabase),
+				    Data = Source{[Schema = "bi", Item = "v_category_revenue"]}[Data]
+				in
+				    Data

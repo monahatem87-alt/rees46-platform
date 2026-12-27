@@ -1,0 +1,96 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "f9f50c777ffb58b29971",
+  "position": {
+    "x": 650,
+    "y": 195,
+    "z": 8000,
+    "width": 610,
+    "height": 430,
+    "tabOrder": 8000
+  },
+  "visual": {
+    "visualType": "clusteredBarChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "CategoryFunnel"
+                    }
+                  },
+                  "Property": "category_l1"
+                }
+              },
+              "queryRef": "CategoryFunnel.category_l1",
+              "nativeQueryRef": "category_l1"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "CategoryFunnel"
+                    }
+                  },
+                  "Property": "Category view to purchase"
+                }
+              },
+              "queryRef": "CategoryFunnel.Category view to purchase",
+              "nativeQueryRef": "Category view to purchase"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Measure": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "CategoryFunnel"
+                  }
+                },
+                "Property": "Category view to purchase"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'View to purchase rate by category'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

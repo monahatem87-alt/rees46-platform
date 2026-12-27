@@ -1,0 +1,31 @@
+version: 2
+
+sources:
+  - name: ops
+    description: Monitoring tables and views written by the pipeline (not by dbt)
+    schema: ops
+    tables:
+      - name: v_daily_quality
+      - name: v_perf_by_task
+
+models:
+  - name: v_kpi
+    description: One row with the headline numbers
+  - name: v_session_funnel
+    description: Sessions per funnel step (step 3 undercounts because cart events are incomplete in the source)
+  - name: v_category_funnel
+    description: Views, carts, purchases and view-to-purchase rate per top-level category
+  - name: v_category_revenue
+    description: Top 15 categories (level 1 / level 2) by revenue
+  - name: v_brand_revenue
+    description: Top 15 brands by revenue (brand unknown excluded)
+  - name: v_daily_revenue
+    description: Revenue, purchases and views per day
+  - name: v_hourly_purchases
+    description: Purchases per weekday and hour (UTC)
+  - name: v_missed_demand
+    description: 25 products with 500+ views and the lowest view-to-purchase rate
+  - name: v_quality
+    description: Per daily run - raw, clean, rejected and duplicate rows, dbt test results
+  - name: v_performance
+    description: Average and slowest seconds per task, before and after the incremental gold change

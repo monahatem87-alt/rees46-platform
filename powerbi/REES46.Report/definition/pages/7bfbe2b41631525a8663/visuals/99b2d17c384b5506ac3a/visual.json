@@ -1,0 +1,96 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "99b2d17c384b5506ac3a",
+  "position": {
+    "x": 20,
+    "y": 70,
+    "z": 1000,
+    "width": 610,
+    "height": 380,
+    "tabOrder": 1000
+  },
+  "visual": {
+    "visualType": "clusteredBarChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "CategoryRevenue"
+                    }
+                  },
+                  "Property": "category"
+                }
+              },
+              "queryRef": "CategoryRevenue.category",
+              "nativeQueryRef": "category"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "CategoryRevenue"
+                    }
+                  },
+                  "Property": "Category revenue USD"
+                }
+              },
+              "queryRef": "CategoryRevenue.Category revenue USD",
+              "nativeQueryRef": "Category revenue USD"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Measure": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "CategoryRevenue"
+                  }
+                },
+                "Property": "Category revenue USD"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Top 15 categories by revenue (USD)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

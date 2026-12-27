@@ -23,6 +23,10 @@ models:
     gold:
       +schema: gold
       +materialized: table
+    bi:
+      # One view per dashboard visual (Power BI imports these)
+      +schema: bi
+      +materialized: view
 
 seeds:
   rees46:

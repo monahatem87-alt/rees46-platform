@@ -127,3 +127,30 @@ models:
           - value_between:
               arguments: {min_value: 0, max_value: 1}
               config: {severity: warn}
+
+  - name: agg_daily_product
+    description: Daily views, carts, purchases and revenue per product (dashboard tables for revenue drivers and missed demand)
+    columns:
+      - name: date_key
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+      - name: product_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_product'), field: product_id}
+              config: {where: "{% if var('run_date') %}date_key = {{ var('run_date') | string | replace('-', '') }}{% else %}1 = 1{% endif %}"}
+      - name: revenue_usd
+        data_tests:
+          - value_between: {arguments: {min_value: 0}}
+
+  - name: agg_hourly_activity
+    description: Events and revenue per day, hour (UTC) and event type (dashboard table for timing)
+    columns:
+      - name: event_hour
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 0, max_value: 23}}
+      - name: event_type
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_event_type'), field: event_type}}

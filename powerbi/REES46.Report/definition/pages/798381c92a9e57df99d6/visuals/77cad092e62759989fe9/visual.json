@@ -1,0 +1,176 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "77cad092e62759989fe9",
+  "position": {
+    "x": 20,
+    "y": 410,
+    "z": 5000,
+    "width": 1240,
+    "height": 295,
+    "tabOrder": 5000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Quality"
+                    }
+                  },
+                  "Property": "run_date"
+                }
+              },
+              "queryRef": "Quality.run_date",
+              "nativeQueryRef": "run_date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Quality"
+                    }
+                  },
+                  "Property": "raw_rows"
+                }
+              },
+              "queryRef": "Quality.raw_rows",
+              "nativeQueryRef": "raw_rows"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Quality"
+                    }
+                  },
+                  "Property": "silver_rows"
+                }
+              },
+              "queryRef": "Quality.silver_rows",
+              "nativeQueryRef": "silver_rows"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Quality"
+                    }
+                  },
+                  "Property": "rejected_rows"
+                }
+              },
+              "queryRef": "Quality.rejected_rows",
+              "nativeQueryRef": "rejected_rows"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Quality"
+                    }
+                  },
+                  "Property": "duplicate_rows"
+                }
+              },
+              "queryRef": "Quality.duplicate_rows",
+              "nativeQueryRef": "duplicate_rows"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Quality"
+                    }
+                  },
+                  "Property": "error_rate_pct"
+                }
+              },
+              "queryRef": "Quality.error_rate_pct",
+              "nativeQueryRef": "error_rate_pct"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Quality"
+                    }
+                  },
+                  "Property": "tests_pass"
+                }
+              },
+              "queryRef": "Quality.tests_pass",
+              "nativeQueryRef": "tests_pass"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Quality"
+                    }
+                  },
+                  "Property": "tests_fail"
+                }
+              },
+              "queryRef": "Quality.tests_fail",
+              "nativeQueryRef": "tests_fail"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "Quality"
+                  }
+                },
+                "Property": "run_date"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Every daily run'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
