@@ -131,7 +131,7 @@ SQL Server's own `sa` password is set when the volume is first created. To chang
    - `scripts\check_all.ps1`
 3. Push the branch. GitHub Actions (`.github/workflows/ci.yml`) runs these checks:
    - ruff lint
-   - 42 unit tests on local Spark
+   - 44 unit tests on local Spark
    - `dbt parse`
    - the compose file
    - a check that `.env` is not committed

@@ -45,7 +45,7 @@ Where each requirement of the project brief is met:
 | 5 | Data tests (unique, not null, relationships, ranges) + quarantine | 48 dbt tests incl. own `value_between`, failures kept in `dq_failures`; `quarantine.events_rejected` (8 rules), `quarantine.stream_events_rejected` |
 | 6 | Structured logging, failure alerts, metrics | JSON logs (`log_event` in `jobs/common/spark_utils.py`), Telegram alert (`airflow/dags/common/alerts.py`), `ops.pipeline_metrics`, `ops.v_daily_quality`, `ops.dbt_results` |
 | 7 | One command with Docker Compose, secrets in env vars | `docker compose up -d`, everything in `.env` (git-ignored, `.env.example` shows the names). Runs locally; cloud/Terraform is an optional extra (not done) |
-| 8 | Git, modular code, unit tests, CI, requirements file | Git history tagged `day1` … `day7`, feature branch for day 8, 42 pytest tests, GitHub Actions (`.github/workflows/ci.yml`), `requirements*.txt` |
+| 8 | Git, modular code, unit tests, CI, requirements file | Git history tagged `day1` … `day7`, feature branch for day 8, 44 pytest tests, GitHub Actions (`.github/workflows/ci.yml`), `requirements*.txt` |
 | 9 | Dashboard answering 3 business questions | Power BI `powerbi/REES46.pbip` ([docs/powerbi.md](docs/powerbi.md)) + Streamlit on http://localhost:8501 |
 | 10 | README, architecture diagram, design decisions, demo | this file, [Architecture](#architecture), [Design decisions](#design-decisions), [Challenges](#challenges-and-how-they-were-solved) |
 | 11 | Streaming / CDC / Lakehouse; lineage; performance tuning with numbers; schema evolution | Spark Structured Streaming with exactly-once results (Day 6); [docs/lineage.md](docs/lineage.md) + dbt docs; [docs/performance.md](docs/performance.md) (dbt per day −53%); unknown columns kept in `_extra` (Day 3) |
@@ -237,7 +237,7 @@ docker exec -i hive beeline -u jdbc:hive2://localhost:10000/ -f /dev/stdin < sql
 A rerun of a day replaces that day in silver, in the HDFS quarantine and in
 `quarantine.events_rejected`, so nothing is ever counted twice.
 
-Unit tests (42 tests, including one per quality rule, the schema-evolution case, the event key, the quality demo file and dbt results):
+Unit tests (44 tests, including one per quality rule, the schema-evolution case, the event key, the quality demo file and dbt results):
 `docker compose exec spark-master python -m pytest -q`
 
 ## Day 4: the warehouse and the star schema (one step at a time)
@@ -605,7 +605,7 @@ docs/                  data.md (sources, licence, sampling), erd.md, lineage.md,
                        powerbi.md, runbook.md, img/architecture.png; dbt_docs.html is generated
 scripts/               spark_submit.sh; day6.ps1, day7.ps1, check_all.ps1 (one command, PASS/FAIL)
 sql/hive/              optional Hive tables over raw, silver and stream
-tests/                 pytest unit tests (42)
+tests/                 pytest unit tests (44)
 requirements*.txt      Python packages: code (requirements.txt), tests + lint (-dev), dbt (-dbt)
 data/                  local downloads and landing files (git-ignored)
 ```
@@ -614,7 +614,7 @@ data/                  local downloads and landing files (git-ignored)
 
 | Check | Run it locally | In CI |
 | --- | --- | --- |
-| Unit tests (42): quality rules, schema evolution, sampling, ingestion, streaming, dbt results, Power BI fields | `docker compose exec spark-master python -m pytest -q` | job `tests` (Python 3.11, Java 17) |
+| Unit tests (44): quality rules, schema evolution, sampling, ingestion, streaming, dbt results, Power BI fields | `docker compose exec spark-master python -m pytest -q` | job `tests` (Python 3.11, Java 17) |
 | Lint | `ruff check .` | job `tests` |
 | dbt project compiles | `dbt parse` | job `dbt` (no database needed) |
 | dbt data tests on the real data | `scripts\check_all.ps1` (or every daily run) | not in CI (needs the warehouse) |
