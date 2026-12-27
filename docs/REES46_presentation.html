@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>REES46 eCommerce Data Platform: presentation</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+html,body { margin:0; background:#555; }
+section { width:1920px; height:1080px; overflow:hidden; position:relative; margin:0 auto 24px; }
+section aside { display:none; }
+@page { size:1920px 1080px; margin:0; }
+@media print { body { background:none; } section { margin:0; page-break-after:always; break-after:page; } * { animation:none !important; } }
+:root { --dark:#14213D; --light:#F7F5F0; --card:#FFFDF9; --accent:#E07A2F; --accent-ink:#B4560F; --body:#4A5568; --body-dark:#C9D3E3; --line:#D9D4C7; --blue:#2F6FB3; --blue-soft:#9DBCE0; }
+section { padding:128px; background:var(--light); color:var(--body); font-family:'Inter', Arial, sans-serif; font-size:24px; display:flex; flex-direction:column; gap:40px; box-sizing:border-box; }
+section.dark { background:var(--dark); color:var(--body-dark); }
+section.tight { gap:32px; padding:96px 128px 96px; }
+h1, h2, h3 { font-family:'Space Grotesk', Arial, sans-serif; color:var(--dark); margin:0; }
+.dark h1, .dark h2, .dark h3 { color:var(--light); }
+h1 { font-size:96px; line-height:1.05; font-weight:700; }
+h2 { font-size:56px; line-height:1.1; font-weight:700; }
+h3 { font-size:30px; line-height:1.2; font-weight:600; }
+p { margin:0; font-size:24px; line-height:1.45; }
+.eyebrow { font-family:'Space Grotesk', Arial, sans-serif; font-size:24px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:var(--accent-ink); }
+.dark .eyebrow { color:#F2A35E; }
+.lead { font-size:30px; line-height:1.4; }
+.head { display:flex; flex-direction:column; gap:16px; }
+.cards { display:grid; grid-template-columns:repeat(3, 1fr); gap:32px; }
+.cards.two { grid-template-columns:repeat(2, 1fr); }
+.cards.four { grid-template-columns:repeat(4, 1fr); }
+.card { background:var(--card); border:1px solid var(--line); border-top:6px solid var(--accent); border-radius:12px; padding:28px 32px; display:flex; flex-direction:column; gap:10px; box-sizing:border-box; }
+.card .txt { font-size:24px; }
+.card .tag { font-family:'Space Grotesk', Arial, sans-serif; font-size:24px; font-weight:600; color:var(--accent-ink); }
+.big { font-family:'Space Grotesk', Arial, sans-serif; font-size:64px; font-weight:700; color:var(--dark); line-height:1; }
+.cards.four .big { font-size:52px; }
+.flow { display:flex; align-items:stretch; gap:14px; }
+.step { flex:1; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:22px; display:flex; flex-direction:column; gap:8px; box-sizing:border-box; }
+.step h3 { font-size:28px; }
+.step .txt { font-size:24px; line-height:1.35; }
+.step.key { border:2px solid var(--accent); }
+.arrow { font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; color:var(--accent-ink); align-self:center; }
+table { border-collapse:collapse; width:100%; font-size:24px; }
+th { text-align:left; font-family:'Space Grotesk', Arial, sans-serif; font-weight:600; color:var(--dark); border-bottom:2px solid var(--dark); padding:12px 16px; }
+td { padding:12px 16px; border-bottom:1px solid var(--line); color:var(--body); }
+.cover { justify-content:space-between; }
+.cover .tools { font-size:30px; color:#F2A35E; font-family:'Space Grotesk', Arial, sans-serif; }
+.cover .who { font-size:24px; color:var(--body-dark); }
+.result { background:var(--dark); border-radius:12px; padding:28px 32px; display:flex; gap:56px; align-items:center; }
+.result .txt { color:var(--body-dark); }
+.result .big { color:var(--light); }
+.shot { background:#FFFFFF; border:1px solid var(--line); border-radius:12px; object-fit:contain; display:block; }
+.split { display:flex; gap:48px; align-items:flex-start; }
+.split .side { width:560px; flex:none; display:flex; flex-direction:column; gap:24px; }
+.caption { font-size:24px; color:var(--body); }
+.pair { display:flex; gap:32px; }
+.pair .col { flex:1; display:flex; flex-direction:column; gap:14px; }
+.bars { display:flex; flex-direction:column; gap:28px; }
+.bar-row { display:flex; flex-direction:column; gap:8px; }
+.bar-name { font-family:'Space Grotesk', Arial, sans-serif; font-size:26px; font-weight:600; color:var(--dark); }
+.bar-line { display:flex; align-items:center; gap:16px; }
+.bar { height:40px; border-radius:6px; }
+.bar.before { background:var(--blue-soft); }
+.bar.after { background:var(--blue); }
+.bar-val { font-size:24px; color:var(--body); white-space:nowrap; }
+.links .txt { font-size:28px; color:var(--body-dark); }
+.links b { color:var(--light); }
+.demo { justify-content:center; }
+.demo h1 { font-size:112px; }
+@keyframes rise { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:none; } }
+.cards > .card, .flow > .step { animation:rise 0.5s ease-out both; }
+.cards > .card:nth-child(2), .flow > .step:nth-child(3) { animation-delay:0.15s; }
+.cards > .card:nth-child(3), .flow > .step:nth-child(5) { animation-delay:0.3s; }
+.cards > .card:nth-child(4), .flow > .step:nth-child(7) { animation-delay:0.45s; }
+.flow > .step:nth-child(9) { animation-delay:0.6s; }
+
+</style></head><body>
+<section id="cover" class="dark cover" data-transition="fade">
+<p class="eyebrow">Data Pill · Data Engineering · Graduation project</p>
+<div class="head">
+<h1>REES46 eCommerce Data Platform</h1>
+<p class="lead">10.6 million real shopping events, from raw files to a tested warehouse, live streaming and dashboards, with one command on one laptop</p>
+</div>
+<div class="head">
+<p class="tools">HDFS · Spark · Kafka · SQL Server · dbt · Airflow · Power BI</p>
+<p class="who">Mona Abdel Aziz · January 2027</p>
+</div>
+</section>
+
+<section id="questions" data-transition="fade">
+<div class="head">
+<p class="eyebrow">The data and the questions</p>
+<h2>A month of real shopping events, and three questions the store asks</h2>
+</div>
+<div class="result">
+<div class="head"><p class="big">42 M → 10.6 M</p><p class="txt">October 2019 events (Kaggle), 25% of users with all their events</p></div>
+<div class="head"><p class="big">3 sources</p><p class="txt">CSV files, an exchange-rate REST API, a Kafka stream</p></div>
+</div>
+<div class="cards">
+<div class="card"><p class="tag">1 · Funnel</p><h3>Where do shoppers drop off between viewing and buying?</h3></div>
+<div class="card"><p class="tag">2 · Revenue drivers</p><h3>Which categories and brands bring the revenue?</h3></div>
+<div class="card"><p class="tag">3 · Timing and missed demand</p><h3>When do people buy, and which popular products do not sell?</h3></div>
+</div>
+</section>
+
+<section id="architecture" data-transition="fade">
+<div class="head">
+<p class="eyebrow">Architecture</p>
+<h2>Medallion layers from the lake to the warehouse, plus a live path, all run by Airflow</h2>
+</div>
+<img class="shot" src="img/architecture.png" alt="Architecture: Kaggle CSV and the Frankfurter API are ingested by Airflow into HDFS raw, cleaned by Spark into HDFS silver Parquet with a quarantine, loaded into SQL Server staging, modelled by dbt into the gold star schema and bi views, read by Power BI and Streamlit. A Kafka producer feeds Spark Structured Streaming, which writes per-minute numbers to SQL Server." style="width:1664px;height:371px;padding:16px;box-sizing:border-box">
+<div class="cards four">
+<div class="card"><p class="tag">Bronze</p><p class="txt">HDFS raw: files exactly as they arrived</p></div>
+<div class="card"><p class="tag">Silver</p><p class="txt">Spark: checked, deduplicated Parquet per day</p></div>
+<div class="card"><p class="tag">Gold</p><p class="txt">SQL Server + dbt: tested star schema</p></div>
+<div class="card"><p class="tag">Serving</p><p class="txt">bi views → Power BI and Streamlit</p></div>
+</div>
+</section>
+
+<section id="onecommand" data-transition="fade">
+<div class="head">
+<p class="eyebrow">One command</p>
+<h2>14 containers start with docker compose up -d</h2>
+</div>
+<div class="split">
+<div class="side">
+<div class="card"><p class="tag">Fits a 16 GB laptop</p><p class="txt">Docker gets 8 GB; every service has a memory limit</p></div>
+<div class="card"><p class="tag">Secrets only in .env</p><p class="txt">Ignored by git; .env.example shows the names</p></div>
+<div class="card"><p class="tag">Self-setup</p><p class="txt">Init containers create HDFS folders, the Kafka topic, the warehouse and the Airflow user</p></div>
+</div>
+<img class="shot" src="presentation/img/compose_ps.png" alt="docker compose ps on the laptop: namenode, datanode, kafka, spark-master, spark-worker, sqlserver and Airflow healthy, the init containers Exited (0)" style="width:1056px;height:399px;background:#1E1E1E">
+</div>
+</section>
+
+<section id="pipeline" data-transition="fade">
+<div class="head">
+<p class="eyebrow">Batch pipeline in Airflow</p>
+<h2>One run per day of October: 7 tasks, retries and alerts</h2>
+</div>
+<div class="flow">
+<div class="step"><h3>Ingest</h3><p class="txt">day file + exchange rates → HDFS raw</p></div>
+<p class="arrow">→</p>
+<div class="step key"><h3>raw_to_silver</h3><p class="txt">Spark: 8 rules, dedupe, quarantine</p></div>
+<p class="arrow">→</p>
+<div class="step"><h3>silver_to_warehouse</h3><p class="txt">Spark → SQL Server staging</p></div>
+<p class="arrow">→</p>
+<div class="step key"><h3>dbt_build</h3><p class="txt">gold star schema + tests</p></div>
+</div>
+<img class="shot" src="screenshots/day4/06_daily_pipeline_31_days_green.png" alt="Airflow grid of rees46_daily_pipeline: 31 October days green with 7 tasks each" style="width:1664px;height:420px">
+</section>
+
+<section id="warehouse" data-transition="fade">
+<div class="head">
+<p class="eyebrow">The warehouse</p>
+<h2>A star schema in SQL Server, built and tested by dbt</h2>
+</div>
+<div class="split">
+<div class="side">
+<div class="card"><p class="tag">Star schema</p><p class="txt">fct_events, fct_sessions, dim_date, dim_product, dim_user, dim_event_type, daily aggregates</p></div>
+<div class="card"><p class="tag">Incremental by day</p><p class="txt">each run replaces only its own day, so a rerun gives the same result</p></div>
+<div class="card"><p class="tag">48 dbt tests</p><p class="txt">unique, not null, relationships, value ranges; failures kept in dq_failures</p></div>
+</div>
+<img class="shot" src="presentation/img/warehouse_ssms.png" alt="SSMS query result: gold.fct_events has 10,598,386 events over 31 days" style="width:1056px;height:471px">
+</div>
+</section>
+
+<section id="quality" data-transition="fade">
+<div class="head">
+<p class="eyebrow">Data quality</p>
+<h2>Bad rows are kept with a reason, never silently dropped</h2>
+</div>
+<div class="split">
+<div class="side">
+<div class="card"><p class="big">7,476</p><p class="txt">duplicates removed from 10.6 M rows</p></div>
+<div class="card"><p class="big">0 / 8</p><p class="txt">bad rows in the real data / in the demo day, each caught by a different rule</p></div>
+<div class="card"><p class="big">0 failed</p><p class="txt">dbt tests in all 31 daily runs (41 per run)</p></div>
+</div>
+<img class="shot" src="presentation/img/quarantine_ssms.png" alt="SSMS: quarantine.events_rejected shows 8 rows of the demo day with 8 different reject reasons" style="width:1056px;height:550px">
+</div>
+</section>
+
+<section id="performance" data-transition="fade">
+<div class="head">
+<p class="eyebrow">Performance tuning</p>
+<h2>Each day got slower; incremental gold made the run time flat</h2>
+</div>
+<div class="split">
+<div class="side">
+<div class="card"><p class="big">−53%</p><p class="txt">dbt per day, on average</p></div>
+<div class="card"><p class="big">−65%</p><p class="txt">dbt on the slowest day</p></div>
+<div class="card"><p class="big">−19%</p><p class="txt">whole daily run</p></div>
+</div>
+<div class="bars" style="width:1056px">
+<p class="caption">Seconds per daily run, 31 runs each, same laptop and data. Light = before, dark = after.</p>
+<div class="bar-row"><p class="bar-name">dbt_build, average</p>
+<div class="bar-line"><div class="bar before" style="width:390px"></div><p class="bar-val">36.3 s before</p></div>
+<div class="bar-line"><div class="bar after" style="width:184px"></div><p class="bar-val">17.1 s after</p></div></div>
+<div class="bar-row"><p class="bar-name">dbt_build, slowest day</p>
+<div class="bar-line"><div class="bar before" style="width:696px"></div><p class="bar-val">64.9 s before</p></div>
+<div class="bar-line"><div class="bar after" style="width:241px"></div><p class="bar-val">22.5 s after</p></div></div>
+<div class="bar-row"><p class="bar-name">Whole run, average</p>
+<div class="bar-line"><div class="bar before" style="width:850px"></div><p class="bar-val">88.6 s</p></div>
+<div class="bar-line"><div class="bar after" style="width:685px"></div><p class="bar-val">71.4 s</p></div></div>
+</div>
+</div>
+</section>
+
+<section id="streaming" class="tight" data-transition="fade">
+<div class="head">
+<p class="eyebrow">Kafka and Spark Structured Streaming</p>
+<h2>Live events every 10 seconds, nothing lost after a crash</h2>
+</div>
+<div class="flow">
+<div class="step"><h3>Producer</h3><p class="txt">replays a real October day as live events</p></div>
+<p class="arrow">→</p>
+<div class="step"><h3>Kafka</h3><p class="txt">topic rees46.events, 3 partitions</p></div>
+<p class="arrow">→</p>
+<div class="step key"><h3>Spark streaming</h3><p class="txt">same rules, checkpoint, micro-batch every 10 s</p></div>
+<p class="arrow">→</p>
+<div class="step"><h3>SQL Server</h3><p class="txt">numbers per minute + stream quarantine</p></div>
+</div>
+<div class="split">
+<div class="side">
+<div class="card"><p class="tag">Result on the laptop</p><p class="txt">18,000 events, 39 rejected, average latency 8.86 s</p></div>
+<div class="card"><p class="tag">Crash test</p><p class="txt">job stopped, 6,000 sent, job restarted: exactly 6,000 processed</p></div>
+</div>
+<img class="shot" src="screenshots/day6/01_day6_streaming_pass.png" alt="PowerShell output of scripts\day6.ps1: per-minute numbers, 18000 rows, 39 rejected, crash test PASS, DAY 6: PASS" style="width:1056px;height:420px;background:#1E1E1E">
+</div>
+</section>
+
+<section id="answer1" class="tight" data-transition="fade">
+<div class="head">
+<p class="eyebrow">Answer 1 · Funnel</p>
+<h2>6.82% of sessions end in a purchase; electronics converts best</h2>
+</div>
+<img class="shot" src="screenshots/day7/10_powerbi_page1_funnel.png" alt="Power BI page 1: headline cards (10,598,386 events, 755,002 users, 2,309,411 sessions, 185,991 purchases, $57,346,743, 1.83%), the session funnel and the view to purchase rate by category" style="width:1664px;height:640px">
+</section>
+
+<section id="answer23" class="tight" data-transition="fade">
+<div class="head">
+<p class="eyebrow">Answers 2 and 3 · Revenue, timing, missed demand</p>
+<h2>Smartphones drive the revenue; buying peaks in the morning (UTC)</h2>
+</div>
+<div class="pair">
+<div class="col"><img class="shot" src="screenshots/day7/11_powerbi_revenue_drivers.png" alt="Power BI page 2: top 15 categories and brands by revenue, revenue per day in October" style="width:816px;height:430px"><p class="caption">Electronics ≈ $44 M of $57.3 M; Apple and Samsung lead</p></div>
+<div class="col"><img class="shot" src="screenshots/day7/12_powerbi_timing_missed_demand.png" alt="Power BI page 3: purchases by weekday and hour, and 25 popular products with the lowest view to purchase rate" style="width:816px;height:430px"><p class="caption">Peak about 05:00–11:00 UTC; phones with 1,000+ views and 0 sales</p></div>
+</div>
+</section>
+
+<section id="operations" data-transition="fade">
+<div class="head">
+<p class="eyebrow">Monitoring and alerts</p>
+<h2>A failure reaches Telegram; one script checks the whole project</h2>
+</div>
+<div class="pair">
+<div class="col"><img class="shot" src="screenshots/day8/02_telegram_failure_alert.png" alt="Telegram message: Pipeline failed, DAG rees46_alert_test, task fail_on_purpose, run id, try 1, link to the log" style="width:640px;height:330px;background:#1E1E1E"><p class="caption">Real alert: DAG, task, run, try and a link to the log</p><p class="caption">Metrics in SQL Server: ops.pipeline_metrics, ops.v_daily_quality, ops.dbt_results; JSON logs from every Spark job</p></div>
+<div class="col" style="flex:none;width:992px"><img class="shot" src="screenshots/day8/04_final_check_pass.png" alt="check_all.ps1 output: dashboard data rows, headline numbers, summary 6 of 6 PASS, CHECK: PASS" style="width:992px;height:536px;background:#1E1E1E"><p class="caption">scripts\check_all.ps1: stack, DAGs, unit tests, dbt tests, views, dashboard: 6 of 6 PASS</p></div>
+</div>
+</section>
+
+<section id="engineering" data-transition="fade">
+<div class="head">
+<p class="eyebrow">Engineering practice</p>
+<h2>Git, tests and CI on every push</h2>
+</div>
+<div class="cards four">
+<div class="card"><p class="big">46</p><p class="txt">unit tests (pytest): cleaning rules, stream parsing, Power BI model</p></div>
+<div class="card"><p class="big">48</p><p class="txt">dbt data tests on the warehouse</p></div>
+<div class="card"><p class="big">3 jobs</p><p class="txt">GitHub Actions: lint + tests, dbt parse, compose + Power BI sync</p></div>
+<div class="card"><p class="big">8 tags</p><p class="txt">one per day of work, day1 … day8</p></div>
+</div>
+<table>
+<tr><th>On every push (GitHub Actions)</th><th>What it proves</th></tr>
+<tr><td>ruff + pytest (Python 3.11, Java 17)</td><td>the code is clean and the cleaning rules work</td></tr>
+<tr><td>dbt parse and dbt ls</td><td>every model, test and source compiles</td></tr>
+<tr><td>docker compose config, no .env in git, Power BI rebuild</td><td>the stack file is valid, no secrets, the report matches its script</td></tr>
+</table>
+</section>
+
+<section id="challenges" data-transition="fade">
+<div class="head">
+<p class="eyebrow">What I had to solve</p>
+<h2>Most of the work was making it correct, fast and repeatable</h2>
+</div>
+<table>
+<tr><th>Problem</th><th>Cause</th><th>Fix</th></tr>
+<tr><td>42 M rows on a 16 GB laptop</td><td>the full month does not fit next to 14 services</td><td>sample 25% of users with all their events</td></tr>
+<tr><td>HDFS stuck after a restart</td><td>health check and safe mode waited for each other</td><td>health check asks only “is it answering?”</td></tr>
+<tr><td>Each day slower (1:05 → 2:16)</td><td>dbt rebuilt gold from the whole month</td><td>incremental gold: dbt −53%</td></tr>
+<tr><td>Restart of the stream</td><td>must not lose or double-count events</td><td>checkpoint + batch id in the same transaction</td></tr>
+<tr><td>Power BI outside Docker and CI</td><td>a binary .pbix cannot be checked</td><td>report generated as text files, tested in CI</td></tr>
+</table>
+<p class="lead">All challenges and design decisions are in the README.</p>
+</section>
+
+<section id="review" class="dark demo">
+<p class="eyebrow">Live demo and review</p>
+<h1>Let’s see it run</h1>
+<div class="links head">
+<p class="txt"><b>Code and docs:</b> github.com/monahatem87-alt/rees46-platform</p>
+<p class="txt"><b>The story with every screenshot:</b> docs/project_story.md</p>
+<p class="txt"><b>Streaming in 5 minutes:</b> scripts\day6.ps1 · <b>Full check:</b> scripts\check_all.ps1</p>
+</div>
+</section>
+
+</body></html>
