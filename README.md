@@ -372,6 +372,14 @@ landing day ──> rees46_stream_producer ──> Kafka rees46.events (3 partit
                                    └── SQL Server ops.stream_batches / ops.v_stream_health
 ```
 
+**Quick way (one command).** After putting the day 6 files in the project folder (keep your `.env`), run in PowerShell from the project folder:
+```
+powershell -ExecutionPolicy Bypass -File scripts\day6.ps1
+```
+It starts the stack, restores the "before" run times if needed (see `docs/performance.md`), starts the
+streaming job, sends 12,000 live events, runs the crash test with 6,000 more, stops the streaming job
+and prints PASS or FAIL for each part (about 5 minutes). The steps below do the same by hand.
+
 Each step ends with one check.
 
 **Step 1. Put the day 6 files in the project folder** (keep your `.env`), then:
