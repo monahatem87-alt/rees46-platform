@@ -6,12 +6,18 @@ lake, cleans them with Spark, models them as a star schema in SQL Server with
 dbt, and serves them to a Power BI dashboard. Airflow orchestrates every step,
 and a Kafka stream replays live events.
 
-> Status: **Day 6 of 9** — one-command environment (day 1), daily raw
-> ingestion into HDFS with metrics and watermarks (day 2), the silver layer
-> with quality rules, quarantine and schema evolution (day 3), and the SQL
-> Server warehouse with a dbt star schema and 50 data tests (day 4), and
-> monitoring, a quarantine demo and incremental gold for speed (day 5), and
-> a live path with Kafka and Spark Structured Streaming (day 6).
+> Status: **complete** (day 8 of 9). Everything runs on one laptop with one
+> `docker compose up -d`. Each day has its own one-command script that prints PASS or FAIL.
+> `scripts\check_all.ps1` checks the whole project before a demo.
+
+**Read next:**
+
+- [Requirements map](#requirements-map)
+- [Architecture](#architecture)
+- [Run it](#run-it)
+- [Design decisions](#design-decisions)
+- [Challenges and how they were solved](#challenges-and-how-they-were-solved)
+- [docs/runbook.md](docs/runbook.md)
 
 ## The business problem
 
@@ -26,13 +32,36 @@ buying journey and what drives revenue. The pipeline answers three questions:
 3. **Timing and missed demand:** at which hours and days do people buy, and
    which products are viewed a lot but rarely bought?
 
+## Requirements map
+
+Where each requirement of the project brief is met:
+
+| # | Requirement | Where |
+| --- | --- | --- |
+| 1 | Two source types, batch + streaming, more than 1M rows | Kaggle CSV (42M rows, sampled to 10.6M) + Frankfurter REST API (`jobs/ingest/`), Kafka replay (`jobs/stream/producer.py`) |
+| 2 | Data lake, SQL Server warehouse, Medallion layers | HDFS raw (bronze) and silver, SQL Server `staging` → `gold` (star schema) → `bi` |
+| 3 | Real processing tool, cleaning, star schema + ERD, incremental loading | Spark (`jobs/raw_to_silver.py`, `jobs/silver/transformations.py`), dbt (`dbt/models/`), [docs/erd.md](docs/erd.md), incremental by day everywhere |
+| 4 | Airflow orchestration with dependencies, retries, failure handling | `airflow/dags/rees46_daily_pipeline.py` (retries, timeouts, alert callback), no manual steps per run |
+| 5 | Data tests (unique, not null, relationships, ranges) + quarantine | 48 dbt tests incl. own `value_between`, failures kept in `dq_failures`; `quarantine.events_rejected` (8 rules), `quarantine.stream_events_rejected` |
+| 6 | Structured logging, failure alerts, metrics | JSON logs (`log_event` in `jobs/common/spark_utils.py`), Telegram alert (`airflow/dags/common/alerts.py`), `ops.pipeline_metrics`, `ops.v_daily_quality`, `ops.dbt_results` |
+| 7 | One command with Docker Compose, secrets in env vars | `docker compose up -d`, everything in `.env` (git-ignored, `.env.example` shows the names). Runs locally; cloud/Terraform is an optional extra (not done) |
+| 8 | Git, modular code, unit tests, CI, requirements file | Git history tagged `day1` … `day7`, feature branch for day 8, 42 pytest tests, GitHub Actions (`.github/workflows/ci.yml`), `requirements*.txt` |
+| 9 | Dashboard answering 3 business questions | Power BI `powerbi/REES46.pbip` ([docs/powerbi.md](docs/powerbi.md)) + Streamlit on http://localhost:8501 |
+| 10 | README, architecture diagram, design decisions, demo | this file, [Architecture](#architecture), [Design decisions](#design-decisions), [Challenges](#challenges-and-how-they-were-solved) |
+| 11 | Streaming / CDC / Lakehouse; lineage; performance tuning with numbers; schema evolution | Spark Structured Streaming with exactly-once results (Day 6); [docs/lineage.md](docs/lineage.md) + dbt docs; [docs/performance.md](docs/performance.md) (dbt per day −53%); unknown columns kept in `_extra` (Day 3) |
+
 ## Architecture
+
+![Architecture](docs/img/architecture.png)
+
+The same picture as Mermaid (GitHub draws it) is in [docs/lineage.md](docs/lineage.md), with the streaming path too.
 
 ```
  REES46 CSV (Kaggle) ─┐
- Frankfurter API ─────┼─► HDFS raw ─► Spark ─► HDFS silver ─► Spark ─► SQL Server staging ─► dbt ─► SQL Server gold ─► Power BI
- Kafka (rees46.events)┘        (Bronze)         (Silver)   └─► quarantine        (star schema + tests)
-                         ▲ every step is scheduled, retried and alerted by Airflow (Telegram on failure)
+ Frankfurter API ─────┼─► HDFS raw ─► Spark ─► HDFS silver ─► Spark ─► SQL Server staging ─► dbt ─► gold ─► bi views ─► Power BI / Streamlit
+                      │   (Bronze)            (Silver)   └─► quarantine                  (star schema + tests)
+ Kafka rees46.events ─┴─► Spark Structured Streaming ─► stream.event_metrics_minute ─► Streamlit (live tab)
+                         ▲ every batch step is scheduled, retried and alerted by Airflow (Telegram on failure)
 ```
 
 | Layer | Where | Built by |
@@ -41,6 +70,7 @@ buying journey and what drives revenue. The pipeline answers three questions:
 | Silver | HDFS `/data/rees46/silver` (Parquet) | Spark |
 | Quarantine | HDFS `/data/rees46/quarantine` + SQL `quarantine` schema | Spark |
 | Gold | SQL Server `rees46_dw.gold` (star schema) | dbt |
+| Serving | SQL Server `rees46_dw.bi` (one view per visual) | dbt |
 | Ops | SQL Server `rees46_dw.ops` (metrics, watermarks) | every job |
 
 ## Services
@@ -52,6 +82,8 @@ buying journey and what drives revenue. The pipeline answers three questions:
 | kafka | Kafka 3.9 in KRaft mode (no ZooKeeper) | localhost:29092 |
 | sqlserver | SQL Server 2022 Developer (the warehouse) | `localhost,14330` in SSMS (SQL Server Authentication, user `dw_etl` or `sa`) |
 | airflow-webserver, airflow-scheduler, postgres | Airflow 2.11 (LocalExecutor) | http://localhost:8090 |
+| dashboard | Streamlit dashboard | http://localhost:8501 |
+| stream-processor (profile `streaming`) | Spark Structured Streaming job | — |
 | hive (optional profile) | HiveServer2 over the HDFS files | localhost:10000 |
 | *-init | one-shot setup: HDFS folders, Kafka topic, warehouse DB, Airflow user | — |
 
@@ -511,7 +543,7 @@ All limits live in `.env`. On a machine with less memory, lower
 `SPARK_WORKER_MEMORY` to `1g` and `SQLSERVER_MEMORY_LIMIT_MB` to `1536`
 (2048 MB is SQL Server's recommended minimum; it still starts lower).
 
-## Design decisions (so far)
+## Design decisions
 
 | Decision | Why | Alternatives considered |
 | --- | --- | --- |
@@ -541,31 +573,60 @@ All limits live in `.env`. On a machine with less memory, lower
 | A second dashboard in Streamlit | Runs inside Docker with the rest (the one-command rule), works on any OS, and shows the live stream | Power BI only (Windows only, outside the stack), Superset (much heavier) |
 | All secrets in `.env` | Never hardcoded; `.env` is git-ignored | Azure Key Vault (planned extra) |
 
+## Challenges and how they were solved
+
+| Challenge | What happened | Solution |
+| --- | --- | --- |
+| A 42M-row file on a 16 GB laptop | The full month does not fit next to 10 services | Sample **by user** (`xxhash64(user_id) mod 4 = 0`). This keeps 25% of users with all their events, so funnel rates stay true. A random sample of rows would break sessions. Docker gets 8 GB, and every service has a memory limit (see [Memory budget](#memory-budget)) |
+| HDFS stuck after a restart | Deadlock: the namenode's health check waited for it to leave safe mode, the namenode waited for the datanode, and the datanode waited for the health check | The health check now asks only "is the namenode answering?" The init job is the one that waits for safe mode to end (day 2 fix) |
+| Each day got slower (1:05 → 2:16 over the month) | dbt rebuilt every gold table from all events on every run | Incremental gold (`delete+insert` on touched keys). dbt per day −53% on average, −65% for the slowest day. Same checksums as a full rebuild ([docs/performance.md](docs/performance.md)) |
+| A new column in an incremental table | `dim_product` needed `latest_event_ts`, and the existing table did not have it | `on_schema_change='append_new_columns'` plus a `has_column()` macro, so the first run after the change still works |
+| The "before" timings were overwritten | A second snapshot used the same label | Restored from Airflow's own task history. The restore writes only when the numbers match the originals exactly. The snapshot DAG now refuses to overwrite a saved label |
+| Zero bad rows in the real data | The source is machine-generated, so the quarantine looked untested | Unit test per rule, plus `rees46_quality_demo`: a fake day with 8 bad rows, 3 duplicates and a new column |
+| Cart events incomplete in the source | Some categories have more purchases than carts | Documented ([docs/data.md](docs/data.md#known-data-issues)). The dashboards compare categories by view to purchase rate |
+| Streaming after a crash | A restart must not lose or double-count events | Spark checkpoint for Kafka offsets, plus the `batch_id` check in the same SQL transaction. Proved on the real PC: 6,000 events sent while stopped, exactly 6,000 counted |
+| Power BI cannot run in Docker or on Linux | The one-command rule and CI need text files, not a binary `.pbix` | The report is a Power BI project generated by a script and tested in CI. A Streamlit dashboard runs inside the stack as well |
+
 ## Project structure
 
 ```
+.github/workflows/ci.yml  CI: ruff + pytest (local Spark), dbt parse, compose check, Power BI in sync
 airflow/dags/          DAGs: platform_smoke_test, rees46_prepare_landing, rees46_daily_pipeline,
-                       rees46_perf_snapshot, rees46_perf_restore_before, rees46_quality_demo (+ _cleanup), rees46_alert_test,
-                       rees46_stream_producer
-airflow/dags/common/   shared DAG code (Telegram alert callback)
-jobs/                  Spark jobs; jobs/common = session, JDBC, HDFS, logging helpers;
+                       rees46_perf_snapshot, rees46_perf_restore_before, rees46_quality_demo (+ _cleanup),
+                       rees46_alert_test, rees46_stream_producer
+airflow/dags/common/   shared DAG code (Telegram alert callback, metrics)
+jobs/                  Spark and Python jobs; jobs/common = Spark session, JDBC, HDFS, logging helpers;
                        jobs/ingest = raw ingestion; jobs/silver = cleaning rules (unit-tested);
-                       jobs/stream = Kafka producer and Structured Streaming job
-sql/hive/              optional Hive tables over raw and silver
-dbt/                   dbt project: staging views, gold star schema, seeds, tests (credentials from env)
-docs/erd.md            star schema diagram (Mermaid) and grain of each table
-docs/performance.md    before/after run times
-docs/lineage.md        lineage from end to end (Mermaid); docs/dbt_docs.html = dbt docs (generated)
-docs/powerbi.md        open the Power BI report, or build it by hand
+                       jobs/stream = Kafka producer and Structured Streaming job; jobs/bi_check.py
+dbt/                   dbt project: staging views, gold star schema, bi views, seeds, tests, exposures
 powerbi/               Power BI project (REES46.pbip) and its generator build_pbip.py
-docker/dashboard/      Streamlit dashboard
-scripts/day6.ps1, day7.ps1   one-command runs with PASS/FAIL (Windows PowerShell)
-docker/                Dockerfiles, Hadoop config, SQL Server init script
-scripts/spark_submit.sh   submits a job from Airflow to the Spark cluster
-docs/data.md           sources, licences and sampling method
-tests/                 pytest unit tests
-data/                  local downloads (git-ignored)
+docker/                Dockerfiles (Spark, Airflow, Hive, dashboard), Hadoop config, SQL Server init script
+docs/                  data.md (sources, licence, sampling), erd.md, lineage.md, performance.md,
+                       powerbi.md, runbook.md, img/architecture.png; dbt_docs.html is generated
+scripts/               spark_submit.sh; day6.ps1, day7.ps1, check_all.ps1 (one command, PASS/FAIL)
+sql/hive/              optional Hive tables over raw, silver and stream
+tests/                 pytest unit tests (42)
+requirements*.txt      Python packages: code (requirements.txt), tests + lint (-dev), dbt (-dbt)
+data/                  local downloads and landing files (git-ignored)
 ```
+
+## Tests and CI
+
+| Check | Run it locally | In CI |
+| --- | --- | --- |
+| Unit tests (42): quality rules, schema evolution, sampling, ingestion, streaming, dbt results, Power BI fields | `docker compose exec spark-master python -m pytest -q` | job `tests` (Python 3.11, Java 17) |
+| Lint | `ruff check .` | job `tests` |
+| dbt project compiles | `dbt parse` | job `dbt` (no database needed) |
+| dbt data tests on the real data | `scripts\check_all.ps1` (or every daily run) | not in CI (needs the warehouse) |
+| Compose file, no `.env` committed, Power BI project in sync | `docker compose config -q` | job `stack` |
+
+CI was run step by step in a clean environment before delivery. It runs on GitHub after the first push:
+
+1. Create a **private** repository.
+2. Run `git remote add origin <url>`.
+3. Run `git push -u origin main --tags`.
+
+Never push `data/` or `.env`. Both are git-ignored.
 
 ## Troubleshooting
 
@@ -589,5 +650,5 @@ data/                  local downloads (git-ignored)
 | 5 | Monitoring (dbt results, quality view, alert test), quarantine demo, performance before/after ✅ |
 | 6 | Streaming: Kafka producer + Spark Structured Streaming ✅ |
 | 7 | Power BI + Streamlit dashboards, dbt docs lineage, performance before/after ✅ |
-| 8 | CI (GitHub Actions), full README, runbook |
+| 8 | CI (GitHub Actions), requirements, full README, runbook, `check_all.ps1` ✅ |
 | 9 | Demo rehearsal; extras (Azure + Terraform, SSIS comparison) if time allows |
