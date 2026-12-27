@@ -1,0 +1,13 @@
+# Lint settings (CI runs `ruff check .`).
+target-version = "py311"
+line-length = 110
+extend-exclude = ["data", "airflow/logs", "dbt/target", "dbt/logs", "powerbi/theme"]
+
+[lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[lint.isort]
+# the repo has a folder named "airflow" (DAGs); the airflow package is still third-party
+known-third-party = ["airflow"]
+known-first-party = ["jobs", "common"]
