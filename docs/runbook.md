@@ -49,7 +49,7 @@ partition, the staging rows, and the gold rows by `delete+insert`.
 
 ## When something fails
 
-1. **The Telegram alert arrives** (if `TELEGRAM_*` is set in `.env`). It names the DAG, the task, the date and the log link. Every task has retries, so the alert means it failed every retry.
+1. **The Telegram alert arrives.** To turn it on once, run `scripts\setup_alerts.ps1`. It asks for the bot token, finds the chat id, writes `.env`, and sends a real test alert. It names the DAG, the task, the date and the log link. Every task has retries, so the alert means it failed every retry.
 2. Open the task log in Airflow. Every job logs JSON lines with `stage`, `run_date`, row counts and seconds.
 3. Use the table below, fix the cause, then *Clear* the failed task. The downstream tasks run again by themselves.
 
@@ -129,7 +129,7 @@ SQL Server's own `sa` password is set when the volume is first created. To chang
 2. Run the checks before a commit:
    - `docker compose exec spark-master python -m pytest -q`
    - `scripts\check_all.ps1`
-3. Push the branch. GitHub Actions (`.github/workflows/ci.yml`) runs these checks:
+3. Run `scripts\github_check.ps1` (no `.env`, data or password in any commit), then push the branch. GitHub Actions (`.github/workflows/ci.yml`) runs these checks:
    - ruff lint
    - 44 unit tests on local Spark
    - `dbt parse`

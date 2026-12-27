@@ -43,7 +43,7 @@ Where each requirement of the project brief is met:
 | 3 | Real processing tool, cleaning, star schema + ERD, incremental loading | Spark (`jobs/raw_to_silver.py`, `jobs/silver/transformations.py`), dbt (`dbt/models/`), [docs/erd.md](docs/erd.md), incremental by day everywhere |
 | 4 | Airflow orchestration with dependencies, retries, failure handling | `airflow/dags/rees46_daily_pipeline.py` (retries, timeouts, alert callback), no manual steps per run |
 | 5 | Data tests (unique, not null, relationships, ranges) + quarantine | 48 dbt tests incl. own `value_between`, failures kept in `dq_failures`; `quarantine.events_rejected` (8 rules), `quarantine.stream_events_rejected` |
-| 6 | Structured logging, failure alerts, metrics | JSON logs (`log_event` in `jobs/common/spark_utils.py`), Telegram alert (`airflow/dags/common/alerts.py`), `ops.pipeline_metrics`, `ops.v_daily_quality`, `ops.dbt_results` |
+| 6 | Structured logging, failure alerts, metrics | JSON logs (`log_event` in `jobs/common/spark_utils.py`), Telegram alert (`airflow/dags/common/alerts.py`, set up and tested by `scripts\setup_alerts.ps1`), `ops.pipeline_metrics`, `ops.v_daily_quality`, `ops.dbt_results` |
 | 7 | One command with Docker Compose, secrets in env vars | `docker compose up -d`, everything in `.env` (git-ignored, `.env.example` shows the names). Runs locally; cloud/Terraform is an optional extra (not done) |
 | 8 | Git, modular code, unit tests, CI, requirements file | Git history tagged `day1` … `day7`, feature branch for day 8, 44 pytest tests, GitHub Actions (`.github/workflows/ci.yml`), `requirements*.txt` |
 | 9 | Dashboard answering 3 business questions | Power BI `powerbi/REES46.pbip` ([docs/powerbi.md](docs/powerbi.md)) + Streamlit on http://localhost:8501 |
@@ -603,7 +603,7 @@ powerbi/               Power BI project (REES46.pbip) and its generator build_pb
 docker/                Dockerfiles (Spark, Airflow, Hive, dashboard), Hadoop config, SQL Server init script
 docs/                  data.md (sources, licence, sampling), erd.md, lineage.md, performance.md,
                        powerbi.md, runbook.md, img/architecture.png; dbt_docs.html is generated
-scripts/               spark_submit.sh; day6.ps1, day7.ps1, check_all.ps1 (one command, PASS/FAIL)
+scripts/               spark_submit.sh; day6.ps1, day7.ps1, check_all.ps1, setup_alerts.ps1, github_check.ps1 (one command, PASS/FAIL)
 sql/hive/              optional Hive tables over raw, silver and stream
 tests/                 pytest unit tests (44)
 requirements*.txt      Python packages: code (requirements.txt), tests + lint (-dev), dbt (-dbt)
@@ -620,13 +620,15 @@ data/                  local downloads and landing files (git-ignored)
 | dbt data tests on the real data | `scripts\check_all.ps1` (or every daily run) | not in CI (needs the warehouse) |
 | Compose file, no `.env` committed, Power BI project in sync | `docker compose config -q` | job `stack` |
 
-CI was run step by step in a clean environment before delivery. It runs on GitHub after the first push:
+CI was run step by step in a clean environment before delivery. It runs on GitHub after the first push.
 
-1. Create a **private** repository.
-2. Run `git remote add origin <url>`.
-3. Run `git push -u origin main --tags`.
+To push, run `powershell -ExecutionPolicy Bypass -File scripts\github_check.ps1` first. It checks every commit in the history:
 
-Never push `data/` or `.env`. Both are git-ignored.
+- no `.env` file
+- no data files
+- none of the passwords or tokens from your `.env`
+
+When everything is PASS, it prints the push commands: create a **private** empty repository, then `git remote add origin <url>`, then `git push -u origin main --tags`.
 
 ## Troubleshooting
 
