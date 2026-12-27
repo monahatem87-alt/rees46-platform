@@ -1,6 +1,6 @@
 table CategoryRevenue
 
-	measure 'Category revenue USD' = SUM(CategoryRevenue[revenue_usd])
+	measure 'Category revenue USD' = SUM('CategoryRevenue'[revenue_usd])
 		formatString: $#,0
 
 	column category_l1

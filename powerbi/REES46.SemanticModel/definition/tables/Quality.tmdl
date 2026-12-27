@@ -1,12 +1,12 @@
 table Quality
 
-	measure 'Rejected rows' = SUM(Quality[rejected_rows])
+	measure 'Rejected rows' = SUM('Quality'[rejected_rows])
 		formatString: #,0
 
-	measure 'Duplicate rows' = SUM(Quality[duplicate_rows])
+	measure 'Duplicate rows' = SUM('Quality'[duplicate_rows])
 		formatString: #,0
 
-	measure 'Failed tests' = SUM(Quality[tests_fail])
+	measure 'Failed tests' = SUM('Quality'[tests_fail])
 		formatString: #,0
 
 	column run_date

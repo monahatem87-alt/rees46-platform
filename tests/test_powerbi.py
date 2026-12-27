@@ -82,3 +82,11 @@ def test_name_check_catches_a_measure_named_like_a_column():
 
 def test_no_table_uses_a_model_keyword_as_name():
     assert not [t for t in pbip.TABLES if t.casefold() in pbip.RESERVED]
+
+
+def test_measures_quote_table_names_in_dax():
+    text = pbip.table_tmdl("Headline", pbip.TABLES["Headline"])
+    assert "SUM('Headline'[events])" in text
+    assert "Headline[" not in text.replace("'Headline'[", "")
+    funnel = pbip.table_tmdl("SessionFunnel", pbip.TABLES["SessionFunnel"])
+    assert "[Funnel sessions]" in funnel and "'[Funnel" not in funnel

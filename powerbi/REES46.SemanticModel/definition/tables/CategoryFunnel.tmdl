@@ -1,9 +1,9 @@
 table CategoryFunnel
 
-	measure 'Category views' = SUM(CategoryFunnel[views])
+	measure 'Category views' = SUM('CategoryFunnel'[views])
 		formatString: #,0
 
-	measure 'Category purchases' = SUM(CategoryFunnel[purchases])
+	measure 'Category purchases' = SUM('CategoryFunnel'[purchases])
 		formatString: #,0
 
 	measure 'Category view to purchase' = DIVIDE([Category purchases], [Category views])

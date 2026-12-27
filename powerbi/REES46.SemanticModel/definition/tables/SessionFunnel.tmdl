@@ -1,9 +1,9 @@
 table SessionFunnel
 
-	measure 'Funnel sessions' = SUM(SessionFunnel[sessions])
+	measure 'Funnel sessions' = SUM('SessionFunnel'[sessions])
 		formatString: #,0
 
-	measure 'Share of all sessions' = DIVIDE([Funnel sessions], CALCULATE([Funnel sessions], REMOVEFILTERS(SessionFunnel), SessionFunnel[step_order] = 1))
+	measure 'Share of all sessions' = DIVIDE([Funnel sessions], CALCULATE([Funnel sessions], REMOVEFILTERS('SessionFunnel'), 'SessionFunnel'[step_order] = 1))
 		formatString: 0.0%
 
 	column step_order

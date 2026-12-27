@@ -1,9 +1,9 @@
 table DailyRevenue
 
-	measure 'Daily revenue USD' = SUM(DailyRevenue[revenue_usd])
+	measure 'Daily revenue USD' = SUM('DailyRevenue'[revenue_usd])
 		formatString: $#,0
 
-	measure 'Daily purchases' = SUM(DailyRevenue[purchases])
+	measure 'Daily purchases' = SUM('DailyRevenue'[purchases])
 		formatString: #,0
 
 	column full_date

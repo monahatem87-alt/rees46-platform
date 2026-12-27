@@ -1,6 +1,6 @@
 table HourlyPurchases
 
-	measure 'Hourly purchases' = SUM(HourlyPurchases[purchases])
+	measure 'Hourly purchases' = SUM('HourlyPurchases'[purchases])
 		formatString: #,0
 
 	column day_of_week

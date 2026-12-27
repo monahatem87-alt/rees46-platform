@@ -18,11 +18,13 @@ def notify_failure(context):
     if not token or not chat_id:
         log.warning("Telegram not configured, alert not sent: %s", text)
         return
+    api = os.environ.get("TELEGRAM_API_BASE") or "https://api.telegram.org"
     try:
         requests.post(
-            f"https://api.telegram.org/bot{token}/sendMessage",
+            f"{api}/bot{token}/sendMessage",
             json={"chat_id": chat_id, "text": text},
             timeout=10,
         ).raise_for_status()
+        log.info("Telegram alert sent for %s.%s", ti.dag_id, ti.task_id)  # scripts/setup_alerts.ps1 looks for this
     except requests.RequestException as exc:  # an alert must never break the pipeline
         log.error("Telegram alert failed: %s", exc)

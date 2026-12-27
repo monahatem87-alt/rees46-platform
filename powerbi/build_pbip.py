@@ -49,7 +49,7 @@ TABLES: dict[str, dict] = {
             "Funnel sessions": ("SUM(SessionFunnel[sessions])", "#,0"),
             "Share of all sessions": (
                 "DIVIDE([Funnel sessions], CALCULATE([Funnel sessions], "
-                "REMOVEFILTERS(SessionFunnel), SessionFunnel[step_order] = 1))", "0.0%"),
+                "REMOVEFILTERS('SessionFunnel'), SessionFunnel[step_order] = 1))", "0.0%"),
         },
     },
     "CategoryFunnel": {
@@ -118,10 +118,16 @@ TABLES: dict[str, dict] = {
 }
 
 NAME_OK = re.compile(r"^[A-Za-z][A-Za-z0-9 ]*$")
-# object kinds of the Power BI model (a table named "KPI" broke its card visuals)
-RESERVED = {"kpi", "measure", "measures", "column", "columns", "table", "tables", "partition", "model",
-            "database", "role", "perspective", "culture", "expression", "relationship", "hierarchy",
-            "level", "calculationgroup", "annotation", "date", "time"}
+# Model object kinds and DAX keywords. Power BI refused SUM(KPI[events]): "The syntax for
+# 'KPI' is incorrect". Measures quote table names anyway; table names avoid these words too.
+RESERVED = {
+    "kpi", "measure", "measures", "column", "columns", "table", "tables", "partition", "model",
+    "database", "role", "perspective", "culture", "expression", "relationship", "hierarchy", "level",
+    "calculationgroup", "annotation", "define", "evaluate", "order", "by", "start", "at", "asc", "desc",
+    "var", "return", "true", "false", "not", "and", "or", "in", "blank", "date", "time", "datetime",
+    "currency", "integer", "int64", "double", "decimal", "string", "boolean", "variant", "numeric",
+    "calendar", "column", "if", "switch", "values", "filter", "all", "row",
+}
 
 
 def check_names() -> list[str]:
@@ -179,6 +185,8 @@ def stable_id(*parts: str) -> str:
 def table_tmdl(name: str, spec: dict) -> str:
     lines = [f"table {name}", ""]
     for m_name, (expr, fmt) in spec["measures"].items():
+        # always quote table names in DAX: 'Headline'[events] (an unquoted KPI[events] was refused)
+        expr = re.sub(r"(?<![\w'])([A-Za-z]\w*)\[", r"'\1'[", expr)
         lines += [f"\tmeasure {q(m_name)} = {expr}", f"\t\tformatString: {fmt}", ""]
     for col, kind in spec["cols"].items():
         lines += [f"\tcolumn {col}", f"\t\tdataType: {TMDL_TYPE[kind]}"]

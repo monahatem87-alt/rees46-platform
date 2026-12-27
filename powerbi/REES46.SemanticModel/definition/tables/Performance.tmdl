@@ -1,9 +1,9 @@
 table Performance
 
-	measure 'Average seconds' = MAX(Performance[avg_sec])
+	measure 'Average seconds' = MAX('Performance'[avg_sec])
 		formatString: 0.0
 
-	measure 'Slowest seconds' = MAX(Performance[max_sec])
+	measure 'Slowest seconds' = MAX('Performance'[max_sec])
 		formatString: 0.0
 
 	column label

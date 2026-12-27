@@ -48,6 +48,8 @@ x-airflow: &airflow
     AIRFLOW__CORE__PARALLELISM: "4"
     AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
     AIRFLOW__WEBSERVER__WORKERS: "2"
+    # links in alerts open the Airflow page on this PC
+    AIRFLOW__WEBSERVER__BASE_URL: http://localhost:${AIRFLOW_PORT:-8090}
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD}@postgres/airflow
     # Settings the pipeline code reads (no secrets in the code)
     SPARK_MASTER_URL: spark://spark-master:7077
@@ -69,6 +71,7 @@ x-airflow: &airflow
     DW_PASSWORD: ${DW_PASSWORD}
     TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
     TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
+    TELEGRAM_API_BASE: ${TELEGRAM_API_BASE:-https://api.telegram.org}
     DBT_PROFILES_DIR: /opt/project/dbt
     DBT_PROJECT_DIR: /opt/project/dbt
     DBT_LOG_PATH: /tmp/dbt-logs

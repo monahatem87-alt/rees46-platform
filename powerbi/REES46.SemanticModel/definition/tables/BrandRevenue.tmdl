@@ -1,6 +1,6 @@
 table BrandRevenue
 
-	measure 'Brand revenue USD' = SUM(BrandRevenue[revenue_usd])
+	measure 'Brand revenue USD' = SUM('BrandRevenue'[revenue_usd])
 		formatString: $#,0
 
 	column brand
